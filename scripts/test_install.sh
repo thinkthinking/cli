@@ -5,6 +5,11 @@ installer=$(cd -- "$(dirname -- "$0")" && pwd)/install.sh
 sandbox=$(mktemp -d)
 trap 'rm -r -- "$sandbox"' EXIT
 export HOME="$sandbox/home with spaces" FIXTURES="$sandbox/releases"
+# Exercise each runner's actual platform mapping and native tar/checksum tools.
+export MOCK_OS="$(uname -s)" MOCK_ARCH="$(uname -m)"
+case "$MOCK_OS" in Darwin) os=darwin ;; Linux) os=linux ;; *) exit 2 ;; esac
+case "$MOCK_ARCH" in arm64|aarch64) arch=arm64 ;; x86_64|amd64) arch=amd64 ;; *) exit 2 ;; esac
+platform="${os}_${arch}"
 export PATH="$sandbox/bin:$HOME/.local/bin:$PATH"
 unset THINKTHINKING_INSTALL_DIR THINKTHINKING_VERSION
 mkdir -p "$sandbox/bin" "$HOME/.thinkthinking"
@@ -14,8 +19,8 @@ binary="$HOME/.local/bin/thinkthinking"
 cat > "$sandbox/bin/uname" <<'MOCK'
 #!/usr/bin/env bash
 case "$1" in
-  -s) printf '%s\n' "${MOCK_OS:-Linux}" ;;
-  -m) printf 'aarch64\n' ;;
+  -s) printf '%s\n' "$MOCK_OS" ;;
+  -m) printf '%s\n' "$MOCK_ARCH" ;;
   *) exit 1 ;;
 esac
 MOCK
@@ -42,7 +47,7 @@ chmod +x "$sandbox/bin/curl" "$sandbox/bin/uname"
 fixture() {
   local version=$1 mode=${2:-good} release archive status=0
   release="$FIXTURES/v$version"
-  archive="thinkthinking_${version}_linux_arm64.tar.gz"
+  archive="thinkthinking_${version}_${platform}.tar.gz"
   mkdir -p "$release"
   if [[ "$mode" == broken ]]; then status=1; fi
   printf '#!/usr/bin/env bash\n[[ "$1" == --version ]] || exit 2\nprintf "%%s\\n" "%s"\nexit %s\n' \
