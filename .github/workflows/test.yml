@@ -31,3 +31,18 @@ jobs:
 
       - name: go test
         run: go test -race ./...
+
+      - name: Exercise the real terminal UI and output modes
+        run: |
+          make build
+          python3 scripts/test_terminal.py bin/thinkthinking
+
+  installer:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test installer
+        run: bash scripts/test_install.sh

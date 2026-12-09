@@ -36,7 +36,7 @@ func parseCapabilities(page []byte) (map[string]capability, error) {
 	for _, m := range flight.FindAllSubmatch(page, -1) {
 		var frame []json.RawMessage
 		if json.Unmarshal(m[1], &frame) != nil {
-			return nil, errors.New("ZenMux 能力页帧格式已变更")
+			return nil, errors.New("unrecognized ZenMux capabilities page format")
 		}
 		if len(frame) < 2 || string(frame[0]) != "1" {
 			continue
@@ -63,7 +63,7 @@ func parseCapabilities(page []byte) (map[string]capability, error) {
 			Aliases    []string `json:"aliases"`
 		}
 		if err := dec.Decode(&rows); err != nil {
-			return nil, errors.New("无法解析 ZenMux 能力页模型记录")
+			return nil, errors.New("could not parse model entries on the ZenMux capabilities page")
 		}
 		for _, r := range rows {
 			if r.Slug != "" && r.Protocols != "" {
@@ -73,7 +73,7 @@ func parseCapabilities(page []byte) (map[string]capability, error) {
 		data = data[dec.InputOffset():]
 	}
 	if len(caps) == 0 {
-		return nil, errors.New("未找到 ZenMux Responses 能力目录；请检查官网格式")
+		return nil, errors.New("ZenMux Responses catalog not found; the provider page may have changed")
 	}
 	return caps, nil
 }
@@ -114,7 +114,7 @@ type level struct {
 	Description string `json:"description"`
 }
 
-var reasoningLevels = []level{{"low", "低强度推理，优先响应速度"}, {"medium", "中等强度推理，平衡速度与深度"}, {"high", "高强度推理，适合复杂任务"}, {"xhigh", "超高强度推理，进一步增加推理深度"}, {"max", "最大强度推理，优先推理深度"}}
+var reasoningLevels = []level{{"low", "Low effort, favor speed"}, {"medium", "Medium effort, balance speed and depth"}, {"high", "High effort for complex tasks"}, {"xhigh", "Extra high effort for deeper reasoning"}, {"max", "Maximum effort, favor depth"}}
 var validSlug = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$`)
 
 type catalog struct {
@@ -139,7 +139,7 @@ func buildCatalog(raw, bundled []byte, caps map[string]capability) (catalog, Cou
 	var counts Counts
 	excluded := []string{}
 	if json.Unmarshal(raw, &api) != nil || len(api.Data) == 0 || json.Unmarshal(bundled, &local) != nil || len(local.Models) == 0 {
-		return out, counts, nil, errors.New("ZenMux API 或 Codex 内置目录无效/为空")
+		return out, counts, nil, errors.New("invalid or empty ZenMux API response or built-in Codex catalog")
 	}
 	native := map[string]nativeModel{}
 	for _, m := range local.Models {
@@ -149,7 +149,7 @@ func buildCatalog(raw, bundled []byte, caps map[string]capability) (catalog, Cou
 	counts.Total = len(api.Data)
 	for _, r := range api.Data {
 		if !validSlug.MatchString(r.ID) {
-			return out, counts, nil, errors.New("ZenMux 模型 ID 无效")
+			return out, counts, nil, errors.New("invalid ZenMux model ID")
 		}
 		cap := caps[r.ID]
 		if !slices.Contains(r.Input, "text") || !slices.Contains(r.Output, "text") || !slices.Contains(cap.Protocols, "responses") {
@@ -157,7 +157,7 @@ func buildCatalog(raw, bundled []byte, caps map[string]capability) (catalog, Cou
 			continue
 		}
 		if r.Context < 1024 || r.Context > 1<<53-1 {
-			return out, counts, nil, fmt.Errorf("模型 %s 的上下文长度无效", r.ID)
+			return out, counts, nil, fmt.Errorf("invalid context length for model %s", r.ID)
 		}
 		n, ok := native[r.ID]
 		if !ok && strings.HasPrefix(r.ID, "openai/") {
@@ -187,7 +187,7 @@ func buildCatalog(raw, bundled []byte, caps map[string]capability) (catalog, Cou
 			n.SearchType = "text"
 		}
 		if seen[n.Slug] || seen[r.ID] {
-			return out, counts, nil, fmt.Errorf("模型目录 slug 重复：%s", r.ID)
+			return out, counts, nil, fmt.Errorf("duplicate model catalog slug: %s", r.ID)
 		}
 		seen[n.Slug] = true
 		seen[r.ID] = true
@@ -209,7 +209,7 @@ func buildCatalog(raw, bundled []byte, caps map[string]capability) (catalog, Cou
 		}
 	}
 	if counts.Selectable == 0 {
-		return out, counts, nil, errors.New("没有匹配到支持 Responses 的文本模型，保留原目录")
+		return out, counts, nil, errors.New("no matching Responses text models; existing catalog preserved")
 	}
 	counts.Excluded = len(excluded)
 	counts.Entries = len(out.Models)

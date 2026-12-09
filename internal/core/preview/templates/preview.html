@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{{.Title}} - thinkthinking 预览</title>
+<title>{{.Title}} - thinkthinking preview</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -69,9 +69,9 @@
 </head>
 <body>
 <div class="toolbar">
-  <button class="copy-btn" id="copyBtn" type="button">📋 复制到公众号</button>
+  <button class="copy-btn" id="copyBtn" type="button">Copy for WeChat</button>
   <span class="title">{{.Title}}</span>
-  <span class="hint">复制后到公众号编辑器 Cmd/Ctrl+V 粘贴，即渲染排版</span>
+  <span class="hint">Paste into the WeChat editor with Cmd/Ctrl+V to keep the formatting.</span>
 </div>
 <div class="stage">
   <div id="preview">{{.Body}}</div>
@@ -118,13 +118,13 @@
           'text/plain': new Blob([plain], { type: 'text/plain' })
         })
       ]).then(function () {
-        toast('✅ 已复制，去公众号粘贴吧');
+        toast('Copied. Paste into the WeChat editor.');
       }).catch(function () {
-        toast(fallbackCopy() ? '✅ 已复制（兼容模式）' : '❌ 复制失败，请手动全选复制');
+        toast(fallbackCopy() ? 'Copied (compatibility mode).' : 'Copy failed. Select the article and copy it manually.');
       });
       return;
     }
-    toast(fallbackCopy() ? '✅ 已复制（兼容模式）' : '❌ 复制失败，请手动全选复制');
+    toast(fallbackCopy() ? 'Copied (compatibility mode).' : 'Copy failed. Select the article and copy it manually.');
   });
 })();
 </script>

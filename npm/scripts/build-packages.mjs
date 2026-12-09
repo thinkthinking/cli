@@ -104,7 +104,7 @@ function buildSubPackageJson(p, version) {
   return {
     name: subPackageName(p),
     version,
-    description: `thinkthinking CLI 平台二进制 (${p.node}/${p.cpu})。由主包 @thinkthinking/cli 通过 optionalDependencies 自动安装，请勿直接依赖。`,
+    description: `Native thinkthinking CLI binary for ${p.node}/${p.cpu}. Installed automatically by @thinkthinking/cli.`,
     license: "MIT",
     repository: { type: "git", url: "https://github.com/thinkthinking/cli.git" },
     engines: { node: ">=16" },

@@ -9,7 +9,7 @@ var (
 	// Name 是 CLI 名称。
 	Name = "thinkthinking"
 	// Version 是语义化版本号。
-	Version = "0.1.0"
+	Version = "dev"
 	// Commit 是构建时的 git commit short hash。
 	Commit = "dev"
 	// Date 是构建时间（RFC3339）。

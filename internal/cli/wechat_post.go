@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -37,21 +36,11 @@ func newWeChatPostCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "post <file>",
-		Short: "把一篇文章发布为微信公众号草稿（按后缀自动转换 + 上传图片与封面）",
-		Long: `把一篇文章发布为微信公众号草稿。
-
-<file> 是正文文件，按后缀自动判断类型：
-  .md / .markdown  → 转换为微信兼容 HTML 后发布
-  .html / .htm     → 直接作为正文发布
-
-自动完成：（必要时转换）→ 上传正文本地图片并回填 URL → 上传封面 → 写入草稿箱。
---title / --author / --cover 三者必填。
-
-示例：
-  thinkthinking wechat post article.md   --title "标题" --author "作者" --cover cover.jpg
-  thinkthinking wechat post article.html --title "标题" --author "作者" --cover cover.jpg`,
-		Args: cobra.ExactArgs(1),
+		Use:     "post <file>",
+		Short:   "Create a WeChat draft from Markdown or HTML",
+		Long:    `Convert Markdown or use HTML directly, upload local images and the cover, and create a draft (not a public post).`,
+		Example: `  thinkthinking draft article.md --title "Field notes" --author Alex --cover cover.jpg`,
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			file := args[0]
 			ext := strings.ToLower(filepath.Ext(file))
@@ -59,11 +48,11 @@ func newWeChatPostCmd() *cobra.Command {
 			isHTML := htmlExts[ext]
 			if !isMarkdown && !isHTML {
 				return output.Newf(output.CodeInvalidInput,
-					"无法从后缀判断文件类型：%s（支持 .md/.markdown 或 .html/.htm）", file)
+					"Unsupported input: %s (use Markdown or HTML)", file)
 			}
 
 			// 凭证预检：缺失则返回结构化 WECHAT_AUTH_ERROR（不 panic）。
-			if aerr := checkWeChatCredentials(); aerr != nil {
+			if aerr := checkWeChatCredentials(cmd); aerr != nil {
 				return aerr
 			}
 
@@ -86,18 +75,18 @@ func newWeChatPostCmd() *cobra.Command {
 			if isMarkdown {
 				input.Markdown = string(data)
 				input.MarkdownDir = filepath.Dir(file)
-				input.ThemeName = firstNonEmpty(theme, container.Config.WeChat.DefaultTheme)
+				input.ThemeName = firstNonEmpty(theme, services(cmd).Config.WeChat.DefaultTheme)
 				input.ConvertOptions = wechat.DefaultConvertOptions()
 			} else {
 				input.HTML = string(data)
 			}
 
-			result, err := container.DraftService.CreateDraft(context.Background(), input)
+			result, err := services(cmd).DraftService.CreateDraft(cmd.Context(), input)
 			if err != nil {
 				return mapWeChatError(err)
 			}
 
-			return container.Output.Success(map[string]any{
+			return services(cmd).Output.Success(map[string]any{
 				"media_id":        result.MediaID,
 				"title":           result.Title,
 				"digest":          result.Digest,
@@ -109,12 +98,12 @@ func newWeChatPostCmd() *cobra.Command {
 	}
 
 	f := cmd.Flags()
-	f.StringVar(&title, "title", "", "文章标题（必填）")
-	f.StringVar(&author, "author", "", "作者（必填）")
-	f.StringVar(&cover, "cover", "", "本地封面图路径，上传为 thumb_media_id（必填）")
-	f.StringVarP(&theme, "theme", "t", "", "主题名（仅 .md 正文生效，默认读配置 wechat.default_theme）")
-	f.StringVar(&digest, "digest", "", "摘要（默认用转换生成的摘要）")
-	f.BoolVar(&noUpload, "no-upload-images", false, "禁用正文本地图片自动上传")
+	f.StringVar(&title, "title", "", "Article title (required)")
+	f.StringVar(&author, "author", "", "Article author (required)")
+	f.StringVar(&cover, "cover", "", "Local cover image (required)")
+	f.StringVarP(&theme, "theme", "t", "", "Theme to use for Markdown input")
+	f.StringVar(&digest, "digest", "", "Override the generated summary")
+	f.BoolVar(&noUpload, "no-upload-images", false, "Do not upload local body images")
 
 	// 必填约束交给 cobra：校验失败返回的 error 由 Execute() 统一包装成
 	// INVALID_INPUT 的 JSON envelope，保持 Agent 契约。
@@ -126,8 +115,8 @@ func newWeChatPostCmd() *cobra.Command {
 
 // checkWeChatCredentials 预检凭证：app_id+app_secret 或 access_token 至少一组齐全。
 // 返回结构化 WECHAT_AUTH_ERROR，带配置路径与环境变量提示。
-func checkWeChatCredentials() *output.AppError {
-	wc := container.Config.WeChat
+func checkWeChatCredentials(cmd *cobra.Command) *output.AppError {
+	wc := services(cmd).Config.WeChat
 	if wc.AccessToken != "" {
 		return nil
 	}
@@ -135,14 +124,14 @@ func checkWeChatCredentials() *output.AppError {
 		return nil
 	}
 	configPath := ""
-	if container.ConfigLoad != nil {
-		configPath = container.ConfigLoad.UserPath
+	if services(cmd).ConfigLoad != nil {
+		configPath = services(cmd).ConfigLoad.UserPath
 	}
 	return output.New(output.CodeWeChatAuth, "missing wechat app_id or app_secret").
 		WithDetails(map[string]any{
 			"config_path": configPath,
 			"env":         []string{"WECHAT_APP_ID", "WECHAT_APP_SECRET", "WECHAT_ACCESS_TOKEN"},
-			"hint":        "运行 thinkthinking config set wechat.app_id <id> 与 wechat.app_secret <secret>，或设置对应环境变量。",
+			"hint":        "Set WECHAT_APP_ID and WECHAT_APP_SECRET, or configure wechat.app_id and wechat.app_secret.",
 		})
 }
 

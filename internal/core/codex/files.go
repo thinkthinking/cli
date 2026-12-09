@@ -19,7 +19,7 @@ func managedPath(path string) (string, error) {
 		return "", err
 	}
 	if _, err := os.Lstat(path); err == nil {
-		return "", fmt.Errorf("拒绝覆盖失效链接：%s", path)
+		return "", fmt.Errorf("refusing to replace dangling link: %s", path)
 	} else if !os.IsNotExist(err) {
 		return "", err
 	}
@@ -59,7 +59,7 @@ func lockFiles(paths ...string) (func(), error) {
 		if err := os.Mkdir(lock, 0700); err != nil {
 			release()
 			if os.IsExist(err) {
-				return nil, fmt.Errorf("文件正在更新；若为残留锁，请确认无进程使用后清理：%s", lock)
+				return nil, fmt.Errorf("update in progress; remove a stale lock only after checking no process is using it: %s", lock)
 			}
 			return nil, err
 		}
@@ -98,7 +98,7 @@ func replace(path string, expected, next []byte) error {
 		return err
 	}
 	if (current == nil) != (expected == nil) || !bytes.Equal(current, expected) {
-		return fmt.Errorf("文件在更新期间发生变化：%s", path)
+		return fmt.Errorf("file changed during update: %s", path)
 	}
 	if next == nil {
 		return os.Remove(path)
@@ -131,7 +131,7 @@ func commit(changes []*change, backups bool) error {
 		if err := replace(c.path, c.before, c.after); err != nil {
 			for _, prev := range slices.Backward(done) {
 				if rollback := replace(prev.path, prev.after, prev.before); rollback != nil {
-					err = errors.Join(err, fmt.Errorf("无法回滚 %s（备份：%s）：%w", prev.path, prev.backup, rollback))
+					err = errors.Join(err, fmt.Errorf("could not roll back %s (backup: %s): %w", prev.path, prev.backup, rollback))
 				}
 			}
 			return err

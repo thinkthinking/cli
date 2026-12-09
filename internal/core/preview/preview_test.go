@@ -23,7 +23,7 @@ func TestRenderContainsEssentials(t *testing.T) {
 		"text/html",
 		"我的文章", // title 出现在 <title> 与工具条
 		body,   // 正文原样注入（template.HTML 不转义）
-		"复制到公众号",
+		"Copy for WeChat",
 	}
 	for _, sub := range mustContain {
 		if !strings.Contains(out, sub) {
@@ -49,15 +49,15 @@ func TestRenderEscapesTitleButNotBody(t *testing.T) {
 	}
 }
 
-// TestRenderEmptyTitleFallback 验证空标题回退为「未命名」。
+// TestRenderEmptyTitleFallback 验证空标题回退为「Untitled」。
 func TestRenderEmptyTitleFallback(t *testing.T) {
 	r := New()
 	out, err := r.Render(`<p>x</p>`, "")
 	if err != nil {
 		t.Fatalf("Render error: %v", err)
 	}
-	if !strings.Contains(out, "未命名") {
-		t.Error("empty title should fall back to 未命名")
+	if !strings.Contains(out, "Untitled") {
+		t.Error("empty title should fall back to Untitled")
 	}
 }
 

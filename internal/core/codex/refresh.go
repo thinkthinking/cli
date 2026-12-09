@@ -25,7 +25,7 @@ const (
 func downloadPublic(ctx context.Context, url string) ([]byte, error) {
 	client := http.Client{Timeout: 30 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if req.URL.Scheme != "https" || len(via) >= 10 {
-			return errors.New("不安全或过多的重定向")
+			return errors.New("unsafe redirect or too many redirects")
 		}
 		return nil
 	}}
@@ -35,16 +35,16 @@ func downloadPublic(ctx context.Context, url string) ([]byte, error) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, output.Newf(output.CodeNetworkError, "下载 %s 失败：%v", url, err)
+		return nil, output.Newf(output.CodeNetworkError, "could not download %s: %v", url, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, output.Newf(output.CodeNetworkError, "下载 %s 失败：HTTP %d", url, resp.StatusCode)
+		return nil, output.Newf(output.CodeNetworkError, "could not download %s: HTTP %d", url, resp.StatusCode)
 	}
 	const limit = 8 << 20
 	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil || len(b) > limit {
-		return nil, output.New(output.CodeNetworkError, "模型响应读取失败或超过 8 MiB")
+		return nil, output.New(output.CodeNetworkError, "model response was unreadable or exceeded 8 MiB")
 	}
 	return b, nil
 }
@@ -53,7 +53,7 @@ type limitedOutput struct{ buf bytes.Buffer }
 
 func (b *limitedOutput) Write(data []byte) (int, error) {
 	if len(data) > (16<<20)-b.buf.Len() {
-		return 0, errors.New("Codex 输出超过 16 MiB")
+		return 0, errors.New("Codex output exceeds 16 MiB")
 	}
 	return b.buf.Write(data)
 }
@@ -76,7 +76,7 @@ func debugModels(ctx context.Context, args ...string) ([]byte, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("codex debug models 失败，请确认 CODEX_BIN、CLI 版本及 Codex 配置：%w", err)
+		return nil, fmt.Errorf("codex debug models failed; check CODEX_BIN, your Codex version and configuration: %w", err)
 	}
 	return b.buf.Bytes(), nil
 }
@@ -151,7 +151,7 @@ func (s *Service) refresh(ctx context.Context, path string, dryRun bool) (*Catal
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
-		return nil, errors.New("Codex 加载校验与生成的模型目录不一致，未覆盖原目录")
+		return nil, errors.New("Codex loaded a different catalog; the existing catalog was preserved")
 	}
 	res := &CatalogResult{Counts: counts, OutputFile: path, RefreshedAt: time.Now().UTC(), DryRun: dryRun}
 	if dryRun {
@@ -174,7 +174,7 @@ func (s *Service) refresh(ctx context.Context, path string, dryRun bool) (*Catal
 		return nil, err
 	}
 	if err := os.Rename(staged, path); err != nil {
-		return nil, fmt.Errorf("来源快照已更新，但模型目录写入失败：%w", err)
+		return nil, fmt.Errorf("source snapshot updated, but writing the model catalog failed: %w", err)
 	}
 	return res, nil
 }

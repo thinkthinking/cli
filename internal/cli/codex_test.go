@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,30 +11,6 @@ import (
 
 	"github.com/thinkthinking/cli/internal/core/output"
 )
-
-func TestCodexMenu(t *testing.T) {
-	for _, tc := range []struct {
-		input, initial, action, provider string
-		cancel                           bool
-	}{
-		{"invalid\n1\n2\n", "", "auth", "openai", false},
-		{"refresh-models\nZenMux\n", "", "refresh-models", "zenmux", false},
-		{"1\n", "auth", "auth", "zenmux", false},
-		{"q\n", "", "", "", true}, {"auth\n", "", "", "", true},
-	} {
-		var prompts bytes.Buffer
-		a, p, err := codexMenu(strings.NewReader(tc.input), &prompts, tc.initial, true)
-		if tc.cancel {
-			if !errors.Is(err, io.EOF) {
-				t.Fatalf("did not cancel on %q", tc.input)
-			}
-			continue
-		}
-		if err != nil || a != tc.action || p != tc.provider || prompts.Len() == 0 {
-			t.Fatalf("%q: %q %q %v", tc.input, a, p, err)
-		}
-	}
-}
 
 func TestCodexCommand(t *testing.T) {
 	home := t.TempDir()

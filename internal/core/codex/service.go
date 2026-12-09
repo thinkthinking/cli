@@ -55,13 +55,13 @@ type RestoredAuth struct {
 
 func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (*AuthResult, error) {
 	if provider != "zenmux" && provider != "openai" {
-		return nil, output.New(output.CodeInvalidInput, "auth 仅支持 zenmux 或 openai")
+		return nil, output.New(output.CodeInvalidInput, "supported providers: zenmux and openai")
 	}
 	if opts.AuthFile != "" && provider != "openai" {
-		return nil, output.New(output.CodeInvalidInput, "--auth-file 仅用于 auth openai")
+		return nil, output.New(output.CodeInvalidInput, "--auth-file is only valid when switching to openai")
 	}
 	if opts.FullAccessPreset && provider != "zenmux" {
-		return nil, output.New(output.CodeInvalidInput, "--full-access-preset 仅用于 auth zenmux")
+		return nil, output.New(output.CodeInvalidInput, "--full-access-preset is only valid when switching to zenmux")
 	}
 	home, err := codexHome()
 	if err != nil {
@@ -91,7 +91,7 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 			return nil, err
 		}
 		if authPath == config || p == config {
-			return nil, errors.New("认证文件和配置文件不能指向同一目标")
+			return nil, errors.New("authentication and configuration files must not point to the same target")
 		}
 	}
 	prepare := func() (*AuthResult, []*change, error) {
@@ -109,14 +109,14 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		if provider == "openai" {
 			data, err := os.ReadFile(source)
 			if os.IsNotExist(err) {
-				return nil, nil, output.Newf(output.CodeFileNotFound, "找不到 OpenAI 认证备份 %s；请准备备份或指定 --auth-file", source)
+				return nil, nil, output.Newf(output.CodeFileNotFound, "OpenAI authentication backup not found at %s; provide a trusted backup with --auth-file", source)
 			}
 			if err != nil {
 				return nil, nil, err
 			}
 			var obj map[string]json.RawMessage
 			if json.Unmarshal(data, &obj) != nil || len(obj) == 0 {
-				return nil, nil, errors.New("OpenAI 认证备份必须为非空 JSON 对象；未切换")
+				return nil, nil, errors.New("OpenAI authentication backup must be a nonempty JSON object; provider unchanged")
 			}
 			old, err := optionalFile(authPath)
 			if err != nil {
@@ -174,7 +174,7 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 	}
 	res, err = apply()
 	if err != nil && refreshed != nil {
-		return nil, fmt.Errorf("模型目录已刷新，但账户未切换成功：%w", err)
+		return nil, fmt.Errorf("catalog refreshed, but the account switch failed: %w", err)
 	}
 	return res, err
 }
@@ -202,7 +202,7 @@ func (s *Service) Refresh(ctx context.Context, outputFile string, dryRun bool) (
 				return nil, err
 			}
 			if p == target {
-				return nil, errors.New("模型目录不能覆盖 Codex 账户文件")
+				return nil, errors.New("the catalog must not overwrite a Codex account file")
 			}
 		}
 	}

@@ -2,7 +2,7 @@
 // 并提供在默认浏览器中打开的能力。
 //
 // 存在意义：终端直接复制 HTML 文本无法携带 text/html flavor，粘贴进微信会
-// 变成源码。预览页里的「复制到公众号」按钮用浏览器原生 ClipboardItem 写入
+// 变成源码。预览页里的「Copy for WeChat」按钮用浏览器原生 ClipboardItem 写入
 // text/html flavor（与 doocs/md 同款、已被微信验证），用户可肉眼校对排版后
 // 一键复制粘贴——这是跨平台最稳的投递方式。
 package preview
@@ -50,7 +50,7 @@ func (renderer) Render(body, title string) (string, error) {
 	}
 
 	if title == "" {
-		title = "未命名"
+		title = "Untitled"
 	}
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, templateData{

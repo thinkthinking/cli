@@ -13,14 +13,11 @@ func newInitCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "init",
-		Short: "初始化配置文件（默认用户级 ~/.thinkthinking/config.yaml）",
-		Long: `创建配置文件。
-
-默认创建用户级配置：~/.thinkthinking/config.yaml
-使用 --local 创建项目级配置：./.thinkthinking/config.yaml`,
-		Args: cobra.NoArgs,
+		Short: "Create a configuration file",
+		Long:  `Create ~/.thinkthinking/config.yaml, or use --local for a project config.`,
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path, err := resolveInitPath(local)
+			path, err := resolveInitPath(cmd, local)
 			if err != nil {
 				return output.New(output.CodeConfigError, err.Error())
 			}
@@ -40,17 +37,27 @@ func newInitCmd() *cobra.Command {
 				data["created_files"] = []string{}
 				data["note"] = "config file already exists; use --force to overwrite"
 			}
-			return container.Output.Success(data)
+			return services(cmd).Output.Success(data)
 		},
 	}
 
-	cmd.Flags().BoolVar(&local, "local", false, "创建项目级配置 ./.thinkthinking/config.yaml")
-	cmd.Flags().BoolVar(&force, "force", false, "若已存在则覆盖")
+	cmd.Flags().BoolVar(&local, "local", false, "Create project configuration instead of user configuration")
+	cmd.Flags().BoolVar(&force, "force", false, "Overwrite an existing configuration file")
 	return cmd
 }
 
 // resolveInitPath 根据 --local 返回应创建的配置文件路径。
-func resolveInitPath(local bool) (string, error) {
+func resolveInitPath(cmd *cobra.Command, local bool) (string, error) {
+	explicit, err := cmd.Flags().GetString("config")
+	if err != nil {
+		return "", err
+	}
+	if explicit != "" {
+		if local {
+			return "", output.New(output.CodeInvalidInput, "choose either --config or --local")
+		}
+		return explicit, nil
+	}
 	if local {
 		return config.ProjectConfigPath(), nil
 	}

@@ -25,13 +25,14 @@ build:
 	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/$(BINARY) $(CMD_PATH)
 	@echo "built $(BIN_DIR)/$(BINARY) ($(VERSION))"
 
-## run: 直接运行（透传参数，例如 make run ARGS="version --pretty"）
+## run: 直接运行（透传参数，例如 make run ARGS="--version --pretty"）
 run:
 	go run $(CMD_PATH) $(ARGS)
 
 ## test: 运行全部测试
 test:
 	go test ./...
+	bash scripts/test_install.sh
 
 ## test-v: 详细测试输出
 test-v:

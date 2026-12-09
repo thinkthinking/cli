@@ -9,12 +9,15 @@ import (
 )
 
 // newConfigCmd 实现 `thinkthinking config path|get|set|list`。
-func newConfigCmd() *cobra.Command {
+func newConfigCmd(o *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "管理配置：path / get / set / list",
+		Short: "Manage user and project settings",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if o.interactive(cmd) || o.json || o.pretty {
+				return launch(cmd, o, "settings", nil)
+			}
 			cmd.SetOut(cmd.ErrOrStderr())
 			return cmd.Help()
 		},
@@ -27,10 +30,10 @@ func newConfigCmd() *cobra.Command {
 func newConfigPathCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "path",
-		Short: "输出用户配置文件路径",
+		Short: "Show configuration paths and load status",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path, err := config.UserConfigPath()
+			path, err := resolveInitPath(cmd, false)
 			if err != nil {
 				return output.Wrap(err, output.CodeConfigError)
 			}
@@ -38,10 +41,10 @@ func newConfigPathCmd() *cobra.Command {
 				"path":   path,
 				"exists": config.FileExists(path),
 			}
-			if container.ConfigLoad != nil && len(container.ConfigLoad.LoadedFiles) > 0 {
-				data["loaded_files"] = container.ConfigLoad.LoadedFiles
+			if services(cmd).ConfigLoad != nil && len(services(cmd).ConfigLoad.LoadedFiles) > 0 {
+				data["loaded_files"] = services(cmd).ConfigLoad.LoadedFiles
 			}
-			return container.Output.Success(data)
+			return services(cmd).Output.Success(data)
 		},
 	}
 }
@@ -50,19 +53,19 @@ func newConfigPathCmd() *cobra.Command {
 func newConfigGetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "get <key>",
-		Short: "读取配置项，例如 wechat.app_id",
+		Short: "Read a setting by dotted key",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := strings.TrimSpace(args[0])
 			if key == "" {
 				return output.New(output.CodeInvalidInput, "key is required")
 			}
-			if container.ConfigErr != nil {
-				return output.Wrap(container.ConfigErr, output.CodeConfigError)
+			if services(cmd).ConfigErr != nil {
+				return output.Wrap(services(cmd).ConfigErr, output.CodeConfigError)
 			}
 
-			val := container.ConfigLoad.K.Get(key)
-			return container.Output.Success(map[string]any{
+			val := services(cmd).ConfigLoad.K.Get(key)
+			return services(cmd).Output.Success(map[string]any{
 				"key":   key,
 				"value": val,
 			})
@@ -75,7 +78,7 @@ func newConfigSetCmd() *cobra.Command {
 	var local bool
 	cmd := &cobra.Command{
 		Use:   "set <key> <value>",
-		Short: "设置配置项，例如 config set wechat.app_id wx123",
+		Short: "Write a setting by dotted key",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := strings.TrimSpace(args[0])
@@ -84,21 +87,21 @@ func newConfigSetCmd() *cobra.Command {
 				return output.New(output.CodeInvalidInput, "key is required")
 			}
 
-			path, err := resolveInitPath(local)
+			path, err := resolveInitPath(cmd, local)
 			if err != nil {
 				return output.New(output.CodeConfigError, err.Error())
 			}
 			if err := config.SetValue(path, key, value); err != nil {
 				return output.Wrap(err, output.CodeConfigError)
 			}
-			return container.Output.Success(map[string]any{
+			return services(cmd).Output.Success(map[string]any{
 				"key":     key,
 				"updated": true,
 				"path":    path,
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&local, "local", false, "写入项目级配置而非用户级")
+	cmd.Flags().BoolVar(&local, "local", false, "Write to the project configuration")
 	return cmd
 }
 
@@ -106,15 +109,15 @@ func newConfigSetCmd() *cobra.Command {
 func newConfigListCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
-		Short: "输出完整配置（敏感字段脱敏）",
+		Short: "List settings with sensitive values redacted",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if container.ConfigErr != nil {
-				return output.Wrap(container.ConfigErr, output.CodeConfigError)
+			if services(cmd).ConfigErr != nil {
+				return output.Wrap(services(cmd).ConfigErr, output.CodeConfigError)
 			}
 
 			// 以结构化（嵌套）形式输出，敏感字段脱敏。
-			cfg := container.Config
+			cfg := services(cmd).Config
 			data := map[string]any{
 				"wechat": map[string]any{
 					"app_id":         cfg.WeChat.AppID,
@@ -128,7 +131,7 @@ func newConfigListCmd() *cobra.Command {
 					"quiet":  cfg.Output.Quiet,
 				},
 			}
-			return container.Output.Success(data)
+			return services(cmd).Output.Success(data)
 		},
 	}
 }

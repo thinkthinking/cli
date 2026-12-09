@@ -36,7 +36,7 @@ var fullAccessPreset = []setting{
 func accountConfig(src []byte, account, catalogPath string, fullAccess bool) ([]byte, error) {
 	var current map[string]any
 	if err := toml.Unmarshal(src, &current); err != nil {
-		return nil, errors.New("Codex 配置不是有效 TOML；原文件未修改")
+		return nil, errors.New("invalid Codex TOML; the original file was not modified")
 	}
 	var rootSettings []setting
 	remove := map[string]bool{}
@@ -50,7 +50,7 @@ func accountConfig(src []byte, account, catalogPath string, fullAccess bool) ([]
 		}
 	} else {
 		if v := current["model_provider"]; v != nil && v != "zenmux" && v != "openai" {
-			return nil, errors.New("当前选择了其他 provider；未恢复认证，请先检查 config.toml")
+			return nil, errors.New("another provider is selected; check config.toml before restoring authentication")
 		}
 		remove["model_provider"] = current["model_provider"] == "zenmux"
 		if v, ok := current["model_catalog_json"].(string); ok {
@@ -118,7 +118,7 @@ func accountConfig(src []byte, account, catalogPath string, fullAccess bool) ([]
 		}
 	}
 	if p.Error() != nil {
-		return nil, errors.New("无法安全定位 Codex 配置字段")
+		return nil, errors.New("could not locate Codex configuration fields safely")
 	}
 	out.Write(src[pos:])
 	if account == "zenmux" && !seen {
@@ -130,7 +130,7 @@ func accountConfig(src []byte, account, catalogPath string, fullAccess bool) ([]
 	// Fail closed, without including a parser diagnostic (it may echo a key).
 	var check map[string]any
 	if err := toml.Unmarshal(out.Bytes(), &check); err != nil {
-		return nil, errors.New("无法安全合并 Codex 配置；请使用独立的 [model_providers.zenmux] 表")
+		return nil, errors.New("could not merge Codex configuration safely; use a separate [model_providers.zenmux] table")
 	}
 	// nil is reserved for a missing file during rollback; an empty config is a file.
 	if out.Len() == 0 {

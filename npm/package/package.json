@@ -1,7 +1,7 @@
 {
   "name": "@thinkthinking/cli",
-  "version": "0.1.4",
-  "description": "面向 LLM Agent、自动化脚本与开发者的本地 CLI 工具箱：把 Markdown 一键转成微信公众号兼容 HTML 并发布草稿，切换 Codex 的 OpenAI / ZenMux 配置和刷新模型列表。所有命令输出统一 JSON envelope。Go 单文件二进制，npm 装完即用、运行时不依赖 Node。",
+  "version": "0.2.0",
+  "description": "A terminal workspace and scriptable CLI for WeChat publishing and Codex providers. Human-readable results in a terminal; stable JSON for automation.",
   "bin": {
     "thinkthinking": "bin/thinkthinking.js"
   },
@@ -14,11 +14,11 @@
     "node": ">=16"
   },
   "optionalDependencies": {
-    "@thinkthinking/cli-darwin-x64": "0.1.4",
-    "@thinkthinking/cli-darwin-arm64": "0.1.4",
-    "@thinkthinking/cli-linux-x64": "0.1.4",
-    "@thinkthinking/cli-linux-arm64": "0.1.4",
-    "@thinkthinking/cli-win32-x64": "0.1.4"
+    "@thinkthinking/cli-darwin-x64": "0.2.0",
+    "@thinkthinking/cli-darwin-arm64": "0.2.0",
+    "@thinkthinking/cli-linux-x64": "0.2.0",
+    "@thinkthinking/cli-linux-arm64": "0.2.0",
+    "@thinkthinking/cli-win32-x64": "0.2.0"
   },
   "keywords": [
     "wechat",

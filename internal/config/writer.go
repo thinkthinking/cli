@@ -13,22 +13,21 @@ import (
 //
 // 注释帮助用户（和 Agent）理解每个字段，敏感字段留空等待填写。
 func DefaultFileContent() string {
-	return `# thinkthinking 配置文件
-# 路径优先级（高→低）：CLI flags > 环境变量 > 项目配置 > 用户配置 > 默认值
-#
-# 微信公众号凭证也可通过环境变量提供（优先级高于本文件）：
-#   WECHAT_APP_ID / WECHAT_APP_SECRET / WECHAT_ACCESS_TOKEN
+	return `# thinkthinking configuration
+# Precedence: CLI flags > environment > project > user > defaults.
+# Credentials may also be supplied by WECHAT_APP_ID, WECHAT_APP_SECRET,
+# or WECHAT_ACCESS_TOKEN. Do not commit credentials.
 
 wechat:
-  app_id: ""              # 公众号 AppID
-  app_secret: ""          # 公众号 AppSecret（敏感）
-  access_token: ""        # 可选：直接提供 access_token（敏感）
+  app_id: ""
+  app_secret: ""
+  access_token: ""
   default_author: "thinkthinking"
   default_theme: "default"
 
 output:
-  pretty: false           # 默认是否美化 JSON 输出
-  quiet: false            # 默认是否抑制非必要 stderr 输出
+  pretty: false
+  quiet: false
 `
 }
 

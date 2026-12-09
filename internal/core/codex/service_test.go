@@ -242,7 +242,7 @@ func TestAccountLockAfterRefreshAndRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := s.Auth(t.Context(), "zenmux", AuthOptions{})
-	if err == nil || !strings.Contains(err.Error(), "目录已刷新") {
+	if err == nil || !strings.Contains(err.Error(), "catalog refreshed") {
 		t.Fatalf("missing partial completion report: %v", err)
 	}
 	absent(t, config)

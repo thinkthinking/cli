@@ -1,349 +1,205 @@
 # thinkthinking
 
-> 面向 **LLM Agent、自动化脚本与开发者** 的本地 CLI 工具箱。把 **Markdown 一键转成微信公众号兼容 HTML** 并直接**发布草稿**——所有命令输出统一 JSON，Claude Code / Codex 等 Agent 可稳定解析。
+[简体中文](README.zh-CN.md) · **English**
 
-[![npm](https://img.shields.io/npm/v/@thinkthinking/cli)](https://www.npmjs.com/package/@thinkthinking/cli)
+> A local CLI toolbox for agents, scripts, and developers. Turn Markdown into HTML for WeChat Official Accounts, create drafts, and manage your local Codex provider configuration.
+
 [![release](https://img.shields.io/github/v/release/thinkthinking/cli)](https://github.com/thinkthinking/cli/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-`thinkthinking` 是一个 Go 编写的单文件二进制 CLI，提供微信公众号和本机 Codex 管理工具：
+`thinkthinking` ships as a single Go executable. Run it in a terminal for a keyboard-driven workspace, or invoke a command directly for a readable result. Redirect stdout or pass `--json` for the stable agent interface. The WeChat conversion pipeline is adapted from [wewrite](https://github.com/oaker-io/wewrite).
 
-- **`codex`** — 交互式或直接切换 OpenAI / ZenMux，或仅刷新 Codex 的 ZenMux 模型列表。无需 Node、curl 或参考脚本所在仓库。
+## Install and update
 
-- **`wechat convert`** — Markdown → 微信公众号兼容 HTML（CJK 自动空格、列表转 section、外链转脚注、暗黑模式、`:::` 容器块、120 字节摘要等修复一应俱全）。
-- **`wechat post`** — 一步发布草稿：自动转换 → 上传正文本地图片并回填 URL → 上传封面 → 写入草稿箱。
-
-转换逻辑移植自经过实战验证的 [wewrite](https://github.com/oaker-io/wewrite) pipeline。所有命令默认输出统一 JSON envelope（**JSON 走 stdout，日志走 stderr**），天然适配 Agent 与脚本。
-
----
-
-## 安装
-
-### npm（推荐）
-
-```bash
-npm install -g @thinkthinking/cli
-```
-
-npm 包是 Go 二进制的分发壳：通过 `optionalDependencies` 把各平台二进制拆成独立子包，安装时**自动只下载匹配你系统的那一个**，装完即用——无 postinstall、无运行时下载，运行时**不依赖 Node**。
-
-### 一键脚本
+### Install (macOS / Linux)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/install.sh | bash
 ```
 
-### 从源码构建
+The installer downloads and verifies a prebuilt binary from GitHub Releases. It supports x86-64 and ARM64 and installs to `~/.local/bin` by default. No Go, Node.js, or `sudo` is required.
 
-```bash
-git clone https://github.com/thinkthinking/cli.git
-cd cli
-make build      # 产物在 bin/thinkthinking
-```
-
-验证安装：
+Verify the installation:
 
 ```bash
 thinkthinking --version
 ```
 
----
-
-## 快速开始
+If the command is missing or still points to an older version, add this line to `~/.zshrc` or `~/.bashrc` and reopen your terminal:
 
 ```bash
-# 1. 初始化用户配置 ~/.thinkthinking/config.yaml
-thinkthinking init
+export PATH="$HOME/.local/bin:$PATH"
+```
 
-# 2. 配置微信公众号凭证
-thinkthinking config set wechat.app_id     wx_your_appid
+### Update
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/install.sh | bash -s -- --update
+```
+
+The installer replaces the binary without modifying your configuration. It updates `~/.local/bin/thinkthinking` by default and checks the old `/usr/local/bin` location if no binary is installed in the new location. If the old directory is not writable, use the install command above to move to a user-local installation, then follow the `PATH` instructions.
+
+If you installed to a custom directory, pass the same path when updating:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/install.sh | THINKTHINKING_INSTALL_DIR="$HOME/bin" bash -s -- --update
+```
+
+To pin a release, set `THINKTHINKING_VERSION` before `bash` (for example, `THINKTHINKING_VERSION=v0.1.5 bash`).
+
+**Other platforms and existing installs:** On native Windows (x86-64), download the matching `.zip` from [GitHub Releases](https://github.com/thinkthinking/cli/releases). Existing [npm](https://www.npmjs.com/package/@thinkthinking/cli) users can keep using that distribution channel. The shell updater does not take over package-managed entry points.
+
+## Choose your interface
+
+| If you want to… | Run |
+|---|---|
+| Explore the tools | `thinkthinking` (or `thinkthinking tui`) in a terminal |
+| Read a result in your terminal | `thinkthinking convert article.md` |
+| Save the actual HTML | `thinkthinking convert article.md -o article.html` |
+| Parse a result in a script | `thinkthinking --json config list` or `thinkthinking config list \| jq .data` |
+
+**Workspace controls:** ↑/↓ or j/k to move, Enter to select, Esc to go back, q to quit a menu. The workspace supports article conversion, HTML preview/export, draft creation, Codex provider switching, and configuration. Draft creation asks for confirmation; provider changes default to a preview. Scroll long results with ↑/↓ and press Enter to return.
+
+**Output contract:** A terminal gets readable text, with errors on stderr. Piped or redirected stdout gets one JSON envelope, including on errors (nonzero exit). `--json` forces JSON even in a pseudo-terminal, `--pretty` requests indented JSON, and `--text` forces text through a pipe. The workspace never opens in JSON mode or without an interactive terminal. Help and shell completions remain plain text.
+
+Upgrading an existing script? `wechat convert`, `wechat post`, `codex auth`, and `codex refresh-models zenmux` still work. Agents that allocate a terminal should pass `--json` explicitly.
+
+## Quick start
+
+Convert Markdown locally without WeChat credentials:
+
+```bash
+thinkthinking convert article.md --output article.html
+```
+
+To create a draft, first set up your [WeChat credentials](#wechat-credentials):
+
+```bash
+thinkthinking init
+thinkthinking config set wechat.app_id wx_your_appid
 thinkthinking config set wechat.app_secret your_appsecret
 
-# 3. Markdown → 微信公众号 HTML
-thinkthinking wechat convert article.md
-
-# 4. 一步发布为草稿（自动转换 + 上传正文图片与封面）
-thinkthinking wechat post article.md \
-  --title "文章标题" --author "你的名字" --cover cover.jpg
+thinkthinking draft article.md \
+  --title "Article title" --author "Your name" --cover cover.jpg
 ```
 
----
+## Command reference
 
-## 命令一览
+| Command | Description |
+|---|---|
+| `thinkthinking tui` | Open the keyboard-driven workspace |
+| `thinkthinking -v` / `thinkthinking --version` | Show version information |
+| `thinkthinking init [--local] [--force]` | Create user or project configuration |
+| `thinkthinking config path` | Show configuration paths and load status |
+| `thinkthinking config get <key>` | Read a configuration value |
+| `thinkthinking config set <key> <value>` | Write a configuration value |
+| `thinkthinking config list` | List configuration with sensitive values redacted |
+| `thinkthinking convert <file>` | Convert Markdown to WeChat-compatible HTML |
+| `thinkthinking draft <file>` | Create a WeChat Official Account draft |
+| `thinkthinking codex` | Choose an operation and provider interactively |
+| `thinkthinking codex switch zenmux\|openai` | Switch Codex provider configuration without logging in |
+| `thinkthinking codex refresh` | Refresh the ZenMux catalog without switching providers |
 
-| 命令 | 说明 |
-|------|------|
-| `thinkthinking -v` / `--version` | 输出版本信息 |
-| `thinkthinking init [--local] [--force]` | 创建用户级（或项目级）配置 |
-| `thinkthinking config path` | 输出配置文件路径与加载状态 |
-| `thinkthinking config get <key>` | 读取配置项 |
-| `thinkthinking config set <key> <value>` | 设置配置项 |
-| `thinkthinking config list` | 输出完整配置（敏感字段脱敏） |
-| `thinkthinking wechat convert <file>` | Markdown → 微信公众号 HTML |
-| `thinkthinking wechat post <file>` | 发布微信公众号草稿 |
-| `thinkthinking codex` | 在终端逐级选择操作、供应商 |
-| `thinkthinking codex auth zenmux\|openai` | 切换 Codex 的供应商配置，不执行登录 |
-| `thinkthinking codex refresh-models zenmux` | 只更新 ZenMux 模型列表，不切换供应商 |
+Global flags: `--json`, `--text`, `--config`, `--pretty`, `--quiet`, `--no-color`, `--trace-id`, `--verbose`. Run any command with `-h` for usage and examples.
 
-全局 flags：`--config` `--pretty` `--quiet` `--no-color` `--trace-id` `--verbose`。
-
-> 提示：Agent 可对任意命令加 `-h` 查看完整用法与示例，例如 `thinkthinking wechat -h`、`thinkthinking wechat post -h`。
-
-### 管理 Codex
+### Manage Codex
 
 ```bash
-thinkthinking codex                              # 交互：先选操作，再选供应商；q 取消
-thinkthinking codex auth zenmux --dry-run         # 预演切换，仍会下载并验证模型目录
-thinkthinking codex auth zenmux                   # 验证成功后才切换
-thinkthinking codex refresh-models zenmux         # 只刷新；不会切换供应商或恢复认证
-thinkthinking codex auth openai                   # 从 auth.json.bck 恢复，不联网
-thinkthinking codex auth openai --auth-file /private/path/openai.json
+thinkthinking codex
+thinkthinking codex switch zenmux --dry-run
+thinkthinking codex switch zenmux
+thinkthinking codex refresh
+thinkthinking codex switch openai
+thinkthinking codex switch openai --auth-file /private/path/openai.json
 ```
 
-- **作用域**：默认使用 `~/.codex`。设置 `CODEX_HOME` 可隔离整套配置，随后启动 Codex 时使用同一目录。全局 `thinkthinking --config` 仍指工具箱的 YAML，不是 Codex 的 TOML。切换前退出使用这套配置的 Codex，完成后重新启动；不会重启机器人或已有会话。
-- **ZenMux**：需要可访问 ZenMux 公开模型列表的网络，以及支持 `codex debug models` 和 `model_catalog_json` 的本机 Codex CLI（可用 `CODEX_BIN` 指定）。按文本输入/输出、Responses 协议、工具能力筛选并让本机 Codex 试加载；失败不覆盖旧目录或切换账户。即使已是 ZenMux，`auth zenmux` 也会刷新。实际调用模型时请在启动 Codex 的环境中设置 `ZENMUX_API_KEY`；CLI 不读取 `.env`、不写入 Key，也不执行登录。见 [ZenMux 的 Codex 接入指南](https://docs.zenmux.ai/zh/best-practices/codex)。
-- **配置与权限**：默认仅写 `model_provider`、`model_catalog_json` 和 `[model_providers.zenmux]` 的接入字段，保留模型选择、沙箱、审批和其他设置。如果确实需要参考脚本完整的八项预设，可显式传 `auth zenmux --full-access-preset`。**这会设置 `approval_policy="never"` 和 `sandbox_mode="danger-full-access"`，切回 OpenAI 不会撤销。**
-- **OpenAI**：默认从 `CODEX_HOME/auth.json.bck` 恢复 `auth.json`，只移除 ZenMux 的顶层选择器；不会删除模型目录或 provider 段。请自行准备可信的 OpenAI 认证备份（或指定 `--auth-file`）；备份缺失或不是非空 JSON 对象时不会写入任何账户文件。若已有其他供应商处于选中状态，会拒绝覆盖。切换前后不应提交或分享认证文件及其备份。
-- **结果与备份**：默认目录为 `CODEX_HOME/model-catalogs/zenmux.json`，同目录保存 `.source.json` 来源快照；单独刷新可用 `--output <文件>` 改写目标，不会更新 Codex 配置引用。账户文件有变化才创建私有 `.bak.*` 备份并逐文件替换，失败时回滚；若目录已刷新而账户写入失败，错误会明确说明。`--dry-run` 不替换正式文件。交互提示走 stderr、结果仍为单个 JSON envelope；非交互环境须写全命令，不会挂起等待输入。
+- The default Codex directory is `~/.codex`; override it with `CODEX_HOME`. Close Codex before changing its provider and restart it afterward.
+- ZenMux setup requires network access and a local Codex CLI that supports `codex debug models` and `model_catalog_json`. Set `CODEX_BIN` to override the Codex executable. Catalog entries are filtered and tested with the local Codex CLI before replacing the existing catalog. Set `ZENMUX_API_KEY` in the environment that launches Codex; `thinkthinking` does not read `.env` files, save the key, or log in. See the [ZenMux Codex guide](https://docs.zenmux.ai/zh/best-practices/codex).
+- The default ZenMux switch preserves unrelated settings. `--full-access-preset` explicitly sets `approval_policy="never"` and `sandbox_mode="danger-full-access"`; switching back to OpenAI does **not** undo those settings.
+- Switching back to OpenAI restores a valid, nonempty JSON object from `CODEX_HOME/auth.json.bck` or `--auth-file` and removes only the ZenMux selectors. Prepare your own trusted backup and never share or commit authentication files.
+- The catalog is written to `CODEX_HOME/model-catalogs/zenmux.json` with a `.source.json` snapshot. `refresh zenmux --output <file>` writes to a different path without changing Codex's config reference. Changed account files receive private `.bak.*` backups. `--dry-run` leaves the live files unchanged.
 
-### wechat convert
-
-正文文件作为位置参数传入（也兼容 `--input` / `--stdin`）：
+### Convert Markdown for WeChat
 
 ```bash
-thinkthinking wechat convert article.md
-thinkthinking wechat convert article.md --output dist/article.html
-thinkthinking wechat convert article.md --theme midnight
-thinkthinking wechat convert --stdin < article.md
+thinkthinking convert article.md
+thinkthinking convert article.md --output dist/article.html
+thinkthinking convert article.md --theme midnight
+thinkthinking convert --stdin < article.md
 ```
 
-内置主题：`default`、`minimal`、`midnight`、`newspaper`、`tech-modern`。
-可在 `~/.thinkthinking/themes/` 或 `./.thinkthinking/themes/` 放置同名 YAML 覆盖内置主题。
+Built-in themes: `default`, `minimal`, `midnight`, `newspaper`, and `tech-modern`. Override a theme with a YAML file of the same name in `~/.thinkthinking/themes/` or `./.thinkthinking/themes/`. Disable individual compatibility tweaks with `--no-darkmode`, `--no-footnotes`, or `--no-containers`.
 
-兼容增强（默认开启，可用 flag 关闭）：
+To paste formatted content into WeChat's editor, use rich HTML rather than copying raw HTML source:
 
-- `--no-darkmode` 关闭暗黑模式属性注入
-- `--no-footnotes` 关闭外链转脚注
-- `--no-containers` 关闭 `:::callout` / `:::timeline` / `:::dialogue` / `:::quote` / `:::highlight` / `:::summary` 容器块
+| Method | Command | When to use it |
+|---|---|---|
+| Rich-text clipboard (macOS) | `thinkthinking convert article.md --copy` | Paste into the editor with Cmd+V |
+| Browser preview | `thinkthinking convert article.md --preview` | Review the layout, then use the preview page's copy button |
+| Draft API | `thinkthinking draft article.md --title … --author … --cover …` | Send content to the draft box without using the clipboard |
 
-#### 如何把内容正确放进公众号编辑器
+`--copy`, `--preview`, and `--output` can be combined. Successful clipboard operations return `copied: true`; browser previews return `preview_path` and `opened`.
 
-> ⚠️ **不要把 `convert` 打印的 HTML 文本直接复制粘贴进公众号**——会显示成 HTML 源码，而非排版。
-
-原因：微信编辑器只有在系统剪贴板携带 **`text/html` 富文本类型**时才会渲染粘贴内容。终端里 `convert | pbcopy` 或从 `.html` 文件复制，剪贴板只有纯文本（`text/plain`），微信便把标签当字面量插入。转换出的 HTML 本身是正确、微信兼容的——问题只在「怎么投递」。三种正确方式：
-
-| 方式 | 命令 | 适用场景 |
-|------|------|----------|
-| **剪贴板**（仅 macOS） | `convert --copy` | 终端最快：写入富文本剪贴板，到公众号 `Cmd+V` 直接渲染 |
-| **浏览器预览页**（全平台） | `convert --preview` | 最稳：打开预览页肉眼校对排版，点「复制到公众号」按钮再粘贴 |
-| **草稿 API**（推荐给 Agent） | `wechat post` | 全自动：直接写进公众号草稿箱，无需剪贴板，见下节 |
+### Create a WeChat draft
 
 ```bash
-# macOS：转换并写入剪贴板，然后去公众号 Cmd+V
-thinkthinking wechat convert article.md --copy
+thinkthinking draft article.md \
+  --title "Article title" --author "Your name" --cover cover.jpg
 
-# 任意平台：生成预览页并打开浏览器，页面内一键复制
-thinkthinking wechat convert article.md --preview
+thinkthinking draft article.html \
+  --title "Article title" --author "Your name" --cover cover.jpg
 ```
 
-- `--copy` 成功后 JSON 含 `"copied": true`；非 macOS 返回 `PLATFORM_NOT_SUPPORTED`，请改用 `--preview` 或 `--output`。
-- `--preview` 成功后 JSON 含 `preview_path`（预览文件路径）与 `opened`（是否成功唤起浏览器）。
-- `--copy` / `--preview` / `--output` 可叠加使用。
+The file extension determines how the body is handled: `.md` and `.markdown` are converted; `.html` and `.htm` are used directly. `--title`, `--author`, and `--cover` are required. Local body images are uploaded and rewritten to their WeChat URLs; remote HTTP(S) images are left alone. Use `--no-upload-images` to disable body image uploads, `--theme` to select a Markdown theme, or `--digest` to supply your own summary. The command creates a draft, not a public post.
 
-### wechat post
+## WeChat credentials
 
-把一篇文章发布为草稿。正文文件作为位置参数传入，**按后缀自动判断类型**——`.md` / `.markdown` 自动转换，`.html` / `.htm` 直接当正文。`--title`、`--author`、`--cover` 三者必填。
+On the [WeChat Official Accounts Platform](https://mp.weixin.qq.com/), obtain your AppID and AppSecret, allowlist the public outbound IP of the machine running the CLI, and verify that your account has access to the media and draft APIs. Save the AppSecret securely when it is shown.
 
-```bash
-# 从 Markdown（自动转换 + 上传正文本地图片）
-thinkthinking wechat post article.md \
-  --title "标题" --author "你的名字" --cover cover.jpg
+Use `thinkthinking config set` as shown in the [quick start](#quick-start), edit `~/.thinkthinking/config.yaml`, or set `WECHAT_APP_ID` and `WECHAT_APP_SECRET` in your environment. Run `thinkthinking config path` to see which configuration is loaded and `thinkthinking config list` to check values with credentials redacted.
 
-# 从已有 HTML（直传，不转换）
-thinkthinking wechat post article.html \
-  --title "标题" --author "你的名字" --cover cover.jpg
-```
+## Configuration
 
-| 参数 | 必填 | 说明 |
-|------|:---:|------|
-| `<file>` | ✅ | 正文文件，按后缀自动判断：`.md`/`.markdown` 转换，`.html`/`.htm` 直传 |
-| `--title` | ✅ | 文章标题 |
-| `--author` | ✅ | 作者 |
-| `--cover` | ✅ | 本地封面图路径，上传为 `thumb_media_id` |
-| `--theme, -t` | | 主题名（仅 `.md` 正文生效，默认读配置） |
-| `--digest` | | 摘要（默认用转换生成的摘要） |
-| `--no-upload-images` | | 禁用正文本地图片自动上传 |
+Configuration is loaded from `~/.thinkthinking/config.yaml` (user) and `./.thinkthinking/config.yaml` (project). Use `thinkthinking init --local` to create the project file. Precedence, highest first: CLI flags, environment variables, project configuration, user configuration, then defaults.
 
-- 正文中的**本地图片**会自动上传到微信并回填 URL；远程 `http(s)` 图片跳过。
-- 执行前自动进行凭证预检，缺失时返回结构化 `WECHAT_AUTH_ERROR` 并附配置路径与环境变量提示。
-
----
-
-## 微信公众号配置流程
-
-使用 `wechat` 命令前，需要先在微信公众平台获取凭证并配置到本地。
-
-### 1. 获取 AppID 与 AppSecret
-
-1. 登录 [微信公众平台](https://mp.weixin.qq.com/)，进入「设置与开发 → 基本配置」。
-2. 获取或重置 `AppID`、`AppSecret`（**AppSecret 仅展示一次，请立即保存**）。
-3. 在「基本配置」中配置 **IP 白名单**：将调用机器的公网出口 IP 加入白名单，否则 access_token 与后续接口会被拒绝。
-4. 进入「设置与开发 → 接口权限」，确认以下接口可用：素材管理、草稿箱、发布能力。
-
-### 2. 配置本地凭证
-
-#### 方式一：CLI 写入（推荐）
-
-```bash
-thinkthinking init
-thinkthinking config set wechat.app_id     wx_your_appid
-thinkthinking config set wechat.app_secret your_appsecret
-thinkthinking config list                   # 验证（敏感字段已脱敏）
-```
-
-#### 方式二：手动编辑配置文件
-
-配置就是一个纯文本 YAML 文件，可以直接用任意编辑器打开修改：
-
-```bash
-# 先创建配置文件（若还没有）
-thinkthinking init
-
-# 查看文件路径
-thinkthinking config path
-
-# 直接打开编辑（任选其一）
-vim  ~/.thinkthinking/config.yaml
-code ~/.thinkthinking/config.yaml      # VS Code
-open ~/.thinkthinking/config.yaml      # macOS 用默认程序打开
-```
-
-把 `app_id`、`app_secret` 填进去保存即可：
-
-```yaml
-wechat:
-  app_id: "wx_your_appid"
-  app_secret: "your_appsecret"
-  default_author: "你的名字"
-  default_theme: "default"
-```
-
-> 路径固定、跨平台一致——用户级 `~/.thinkthinking/config.yaml`，项目级 `./.thinkthinking/config.yaml`（用 `thinkthinking init --local` 创建）。
-
-#### 方式三：环境变量（适合 CI/CD）
-
-```bash
-export WECHAT_APP_ID=wx_your_appid
-export WECHAT_APP_SECRET=your_appsecret
-```
-
-### 3. 验证配置
-
-```bash
-thinkthinking config list    # 查看当前配置（敏感字段脱敏）
-thinkthinking config path    # 查看配置文件路径与加载状态
-```
-
-> **参考链接**：[微信公众平台](https://mp.weixin.qq.com/) · [开发概述](https://developers.weixin.qq.com/doc/offiaccount/Getting_Started/Overview.html) · [获取 access_token](https://developers.weixin.qq.com/doc/offiaccount/Basic_Information/Get_access_token.html) · [新增草稿](https://developers.weixin.qq.com/doc/offiaccount/Draft_Box/Add_draft.html)
-
----
-
-## 配置
-
-配置文件固定路径（跨平台一致）：
-
-- 用户级：`~/.thinkthinking/config.yaml`
-- 项目级：`./.thinkthinking/config.yaml`
-
-优先级（高 → 低）：`CLI flags > 环境变量 > 项目配置 > 用户配置 > 默认值`。
-
-完整示例：
-
-```yaml
-wechat:
-  app_id: ""
-  app_secret: ""
-  access_token: ""
-  default_author: "thinkthinking"
-  default_theme: "default"
-
-output:
-  pretty: false
-  quiet: false
-```
-
-### 环境变量
-
-凭证可通过环境变量提供（优先级高于配置文件）：
-
-| 环境变量 | 对应配置 |
-|----------|----------|
+| Environment variable | YAML key |
+|---|---|
 | `WECHAT_APP_ID` | `wechat.app_id` |
 | `WECHAT_APP_SECRET` | `wechat.app_secret` |
 | `WECHAT_ACCESS_TOKEN` | `wechat.access_token` |
 | `WECHAT_AUTHOR` | `wechat.default_author` |
 | `WECHAT_THEME` | `wechat.default_theme` |
 
----
+## JSON output
 
-## JSON 输出规范
-
-所有命令默认输出统一 envelope。**JSON 走 stdout，日志/警告走 stderr**，Agent 可稳定 parse stdout。
-
-成功：
+When stdout is redirected or you request `--json` / `--pretty`, each command result is one envelope on stdout. Diagnostics use stderr. The same service drives text and JSON: only their presentation differs.
 
 ```json
-{ "ok": true, "data": { }, "error": null }
+{ "ok": true, "data": {}, "error": null }
 ```
-
-失败：
 
 ```json
-{ "ok": false, "data": null, "error": { "code": "WECHAT_AUTH_ERROR", "message": "...", "details": { } } }
+{ "ok": false, "data": null, "error": { "code": "WECHAT_AUTH_ERROR", "message": "...", "details": {} } }
 ```
 
-错误码：`INVALID_INPUT` `CONFIG_ERROR` `FILE_NOT_FOUND` `MARKDOWN_CONVERT_ERROR` `WECHAT_AUTH_ERROR` `WECHAT_API_ERROR` `NETWORK_ERROR` `PLATFORM_NOT_SUPPORTED` `INTERNAL_ERROR`。
+## Development
 
----
+Requires Go. The CLI entry point is `cmd/thinkthinking`; conversion, publishing, and Codex management services live under `internal/core`.
 
-## 架构
-
+```bash
+make build     # build bin/thinkthinking
+make test      # run tests
+make lint      # check formatting and run go vet
+make fmt       # format Go code
+make snapshot  # build cross-platform release artifacts locally
 ```
-cmd/thinkthinking        # 入口
-internal/
-  cli/                   # 参数解析 → 调 service → 输出 JSON
-  app/                   # Application Container（装配所有 service）
-  core/
-    wechat/              # 转换 pipeline、草稿服务、微信 client（含内嵌主题）
-    output/              # 统一 JSON envelope
-  config/                # 配置加载/读写（koanf 多源合并）
-  logging/ storage/ server/ tui/ version/
-```
-
-核心能力沉淀在 `internal/core`，CLI 只是入口之一。未来的 TUI / GUI / Local API 复用同一套 core。
-
----
 
 ## Roadmap
 
-- [ ] TUI（Bubble Tea 交互式界面）
-- [ ] Local API server / GUI（复用 core service）
-- [ ] MCP server（让 Agent 直接调用 thinkthinking tools）
-- [ ] 小绿书（图片消息）草稿
-- [ ] 更多个人工具：文章处理、内容发布、文件转换、AI 辅助写作、知识库整理
-
----
-
-## 开发
-
-```bash
-make build      # 构建
-make test       # 测试
-make lint       # gofmt 检查 + go vet
-make fmt        # 格式化
-make snapshot   # 本地试构建跨平台产物
-```
+- [x] Bubble Tea terminal workspace for people, direct commands and JSON for automation
+- [ ] Local API / GUI and MCP server
+- [ ] WeChat image-post drafts
 
 ## License
 
-MIT
+[MIT](LICENSE)
