@@ -13,6 +13,7 @@ import (
 
 	"github.com/thinkthinking/cli/internal/config"
 	"github.com/thinkthinking/cli/internal/core/clipboard"
+	"github.com/thinkthinking/cli/internal/core/codex"
 	"github.com/thinkthinking/cli/internal/core/output"
 	"github.com/thinkthinking/cli/internal/core/preview"
 	"github.com/thinkthinking/cli/internal/core/wechat"
@@ -38,6 +39,7 @@ type Options struct {
 type Container struct {
 	Logger *slog.Logger
 	Output output.OutputWriter
+	Codex  *codex.Service
 
 	// Config 与 ConfigLoad 在装配时加载。ConfigErr 记录加载错误，由命令决定
 	// 是否致命（例如 version 不依赖配置，convert/draft 依赖）。
@@ -68,6 +70,7 @@ func New(opts Options) *Container {
 
 	c := &Container{
 		Logger: logger,
+		Codex:  codex.NewService(),
 		Output: output.NewJSONWriter(opts.Stdout, opts.Pretty),
 	}
 

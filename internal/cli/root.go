@@ -38,7 +38,7 @@ func NewRootCmd() *cobra.Command {
 		Short: "thinkthinking — 面向 Agent 的个人 CLI 工具箱",
 		Long: `thinkthinking 是一个面向大语言模型 Agent、自动化脚本和开发者的本地 CLI 工具箱。
 
-第一期聚焦微信公众号能力：将 Markdown 转换为微信公众号兼容 HTML，并发布草稿。
+支持微信公众号排版与草稿发布，以及 Codex 供应商切换与 ZenMux 模型列表刷新。
 
 输出契约（Agent 友好）：
   - 所有命令输出统一 JSON envelope：{ "ok": bool, "data": ..., "error": ... }
@@ -46,6 +46,7 @@ func NewRootCmd() *cobra.Command {
   - 加 --pretty 美化 JSON；任何子命令加 -h 查看用法与示例。
 
 常用流程：
+  thinkthinking codex                             # 逐级选择供应商切换或模型刷新
   thinkthinking init                              # 创建配置 ~/.thinkthinking/config.yaml
   thinkthinking config set wechat.app_id <id>     # 写入凭证
   thinkthinking config set wechat.app_secret <s>
@@ -106,6 +107,7 @@ func NewRootCmd() *cobra.Command {
 	root.AddCommand(newInitCmd())
 	root.AddCommand(newConfigCmd())
 	root.AddCommand(newWeChatCmd())
+	root.AddCommand(newCodexCmd())
 
 	return root
 }

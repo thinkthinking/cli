@@ -1,6 +1,6 @@
 # @thinkthinking/cli
 
-面向 **LLM Agent、自动化脚本与开发者** 的本地 CLI 工具箱。第一期聚焦微信公众号：把 **Markdown 一键转成微信公众号兼容 HTML** 并直接**发布草稿**。所有命令输出统一 JSON envelope，便于 Claude Code、Codex 等 Agent 或脚本稳定解析。
+面向 **LLM Agent、自动化脚本与开发者** 的本地 CLI 工具箱。把 **Markdown 一键转成微信公众号兼容 HTML** 并直接**发布草稿**，也可切换本机 Codex 的 OpenAI / ZenMux 配置和刷新模型列表。所有命令输出统一 JSON envelope，便于 Claude Code、Codex 等 Agent 或脚本稳定解析。
 
 ## 安装
 
@@ -27,7 +27,16 @@ thinkthinking wechat post article.md \
 
 > 若在极少数环境下安装时带了 `--no-optional` / `--omit=optional`，平台子包会被跳过、命令会报「找不到平台二进制」。此时去掉该参数重装即可，或用 [GitHub Releases](https://github.com/thinkthinking/cli/releases) 的一键脚本安装。
 
-完整文档见 [GitHub 仓库](https://github.com/thinkthinking/cli)。
+## 管理 Codex
+
+```bash
+thinkthinking codex                            # 终端内逐级选择
+thinkthinking codex auth zenmux --dry-run       # 先预演；去掉 --dry-run 后切换
+thinkthinking codex refresh-models zenmux       # 只刷新模型列表
+thinkthinking codex auth openai                 # 从 CODEX_HOME/auth.json.bck 离线恢复
+```
+
+默认使用 `~/.codex`；也可设置 `CODEX_HOME`。ZenMux 刷新需要网络和支持 `debug models` 的 Codex CLI，实际使用模型时需提供 `ZENMUX_API_KEY`。切换前退出 Codex，完成后重新启动。完整选项与备份说明见 [GitHub 仓库](https://github.com/thinkthinking/cli#管理-codex)。
 
 ## License
 

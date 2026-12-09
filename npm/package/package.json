@@ -1,7 +1,7 @@
 {
   "name": "@thinkthinking/cli",
   "version": "0.1.4",
-  "description": "面向 LLM Agent、自动化脚本与开发者的本地 CLI 工具箱：把 Markdown 一键转成微信公众号兼容 HTML 并发布草稿，所有命令输出统一 JSON envelope。Go 单文件二进制，npm 装完即用、运行时不依赖 Node。",
+  "description": "面向 LLM Agent、自动化脚本与开发者的本地 CLI 工具箱：把 Markdown 一键转成微信公众号兼容 HTML 并发布草稿，切换 Codex 的 OpenAI / ZenMux 配置和刷新模型列表。所有命令输出统一 JSON envelope。Go 单文件二进制，npm 装完即用、运行时不依赖 Node。",
   "bin": {
     "thinkthinking": "bin/thinkthinking.js"
   },

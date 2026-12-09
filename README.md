@@ -6,7 +6,9 @@
 [![release](https://img.shields.io/github/v/release/thinkthinking/cli)](https://github.com/thinkthinking/cli/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-`thinkthinking` 是一个 Go 编写的单文件二进制 CLI。第一期聚焦微信公众号能力：
+`thinkthinking` 是一个 Go 编写的单文件二进制 CLI，提供微信公众号和本机 Codex 管理工具：
+
+- **`codex`** — 交互式或直接切换 OpenAI / ZenMux，或仅刷新 Codex 的 ZenMux 模型列表。无需 Node、curl 或参考脚本所在仓库。
 
 - **`wechat convert`** — Markdown → 微信公众号兼容 HTML（CJK 自动空格、列表转 section、外链转脚注、暗黑模式、`:::` 容器块、120 字节摘要等修复一应俱全）。
 - **`wechat post`** — 一步发布草稿：自动转换 → 上传正文本地图片并回填 URL → 上传封面 → 写入草稿箱。
@@ -79,10 +81,30 @@ thinkthinking wechat post article.md \
 | `thinkthinking config list` | 输出完整配置（敏感字段脱敏） |
 | `thinkthinking wechat convert <file>` | Markdown → 微信公众号 HTML |
 | `thinkthinking wechat post <file>` | 发布微信公众号草稿 |
+| `thinkthinking codex` | 在终端逐级选择操作、供应商 |
+| `thinkthinking codex auth zenmux\|openai` | 切换 Codex 的供应商配置，不执行登录 |
+| `thinkthinking codex refresh-models zenmux` | 只更新 ZenMux 模型列表，不切换供应商 |
 
 全局 flags：`--config` `--pretty` `--quiet` `--no-color` `--trace-id` `--verbose`。
 
 > 提示：Agent 可对任意命令加 `-h` 查看完整用法与示例，例如 `thinkthinking wechat -h`、`thinkthinking wechat post -h`。
+
+### 管理 Codex
+
+```bash
+thinkthinking codex                              # 交互：先选操作，再选供应商；q 取消
+thinkthinking codex auth zenmux --dry-run         # 预演切换，仍会下载并验证模型目录
+thinkthinking codex auth zenmux                   # 验证成功后才切换
+thinkthinking codex refresh-models zenmux         # 只刷新；不会切换供应商或恢复认证
+thinkthinking codex auth openai                   # 从 auth.json.bck 恢复，不联网
+thinkthinking codex auth openai --auth-file /private/path/openai.json
+```
+
+- **作用域**：默认使用 `~/.codex`。设置 `CODEX_HOME` 可隔离整套配置，随后启动 Codex 时使用同一目录。全局 `thinkthinking --config` 仍指工具箱的 YAML，不是 Codex 的 TOML。切换前退出使用这套配置的 Codex，完成后重新启动；不会重启机器人或已有会话。
+- **ZenMux**：需要可访问 ZenMux 公开模型列表的网络，以及支持 `codex debug models` 和 `model_catalog_json` 的本机 Codex CLI（可用 `CODEX_BIN` 指定）。按文本输入/输出、Responses 协议、工具能力筛选并让本机 Codex 试加载；失败不覆盖旧目录或切换账户。即使已是 ZenMux，`auth zenmux` 也会刷新。实际调用模型时请在启动 Codex 的环境中设置 `ZENMUX_API_KEY`；CLI 不读取 `.env`、不写入 Key，也不执行登录。见 [ZenMux 的 Codex 接入指南](https://docs.zenmux.ai/zh/best-practices/codex)。
+- **配置与权限**：默认仅写 `model_provider`、`model_catalog_json` 和 `[model_providers.zenmux]` 的接入字段，保留模型选择、沙箱、审批和其他设置。如果确实需要参考脚本完整的八项预设，可显式传 `auth zenmux --full-access-preset`。**这会设置 `approval_policy="never"` 和 `sandbox_mode="danger-full-access"`，切回 OpenAI 不会撤销。**
+- **OpenAI**：默认从 `CODEX_HOME/auth.json.bck` 恢复 `auth.json`，只移除 ZenMux 的顶层选择器；不会删除模型目录或 provider 段。请自行准备可信的 OpenAI 认证备份（或指定 `--auth-file`）；备份缺失或不是非空 JSON 对象时不会写入任何账户文件。若已有其他供应商处于选中状态，会拒绝覆盖。切换前后不应提交或分享认证文件及其备份。
+- **结果与备份**：默认目录为 `CODEX_HOME/model-catalogs/zenmux.json`，同目录保存 `.source.json` 来源快照；单独刷新可用 `--output <文件>` 改写目标，不会更新 Codex 配置引用。账户文件有变化才创建私有 `.bak.*` 备份并逐文件替换，失败时回滚；若目录已刷新而账户写入失败，错误会明确说明。`--dry-run` 不替换正式文件。交互提示走 stderr、结果仍为单个 JSON envelope；非交互环境须写全命令，不会挂起等待输入。
 
 ### wechat convert
 
