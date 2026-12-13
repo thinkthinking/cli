@@ -31,16 +31,19 @@ func TestCodexCommand(t *testing.T) {
 		err := root.Execute()
 		return out.String(), err
 	}
-	b, err := run("auth", "openai", "--auth-file", backup, "--dry-run", "--pretty")
+	if _, err := run("auth", "openai", "--auth-file", backup, "--dry-run"); err == nil {
+		t.Fatal("accepted removed flag")
+	}
+	if _, err := os.Stat(filepath.Join(home, "auth.json")); !os.IsNotExist(err) {
+		t.Fatal("removed flag must not cause a write")
+	}
+	b, err := run("auth", "openai", "--auth-file", backup, "--pretty")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var result output.Envelope
 	if err := json.Unmarshal([]byte(b), &result); err != nil || !result.OK || strings.Contains(b, "test-private-value") {
 		t.Fatal("bad success envelope")
-	}
-	if _, err := os.Stat(filepath.Join(home, "auth.json")); !os.IsNotExist(err) {
-		t.Fatal("dry-run wrote auth")
 	}
 	for _, args := range [][]string{
 		{}, {"auth"}, {"refresh-models"}, {"typo"}, {"auth", "unknown"}, {"refresh-models", "openai"},
@@ -51,9 +54,6 @@ func TestCodexCommand(t *testing.T) {
 		if _, err := run(args...); err == nil {
 			t.Errorf("accepted invalid or incomplete command: %v", args)
 		}
-	}
-	if _, err := run("auth", "openai", "--auth-file", backup); err != nil {
-		t.Fatal(err)
 	}
 	v, err := os.ReadFile(filepath.Join(home, "auth.json"))
 	if err != nil || string(v) != `{"token":"test-private-value"}` {

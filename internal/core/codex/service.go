@@ -36,13 +36,12 @@ func codexHome() (string, error) {
 func catalogIn(home string) string { return filepath.Join(home, "model-catalogs", "zenmux.json") }
 
 type AuthOptions struct {
-	DryRun, FullAccessPreset bool
-	AuthFile                 string
+	FullAccessPreset bool
+	AuthFile         string
 }
 type AuthResult struct {
 	Provider   string         `json:"provider"`
 	ConfigFile string         `json:"config_file"`
-	DryRun     bool           `json:"dry_run"`
 	Changed    bool           `json:"changed"`
 	BackupFile string         `json:"backup_file,omitempty"`
 	Auth       *RestoredAuth  `json:"auth,omitempty"`
@@ -106,7 +105,7 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 			return nil, nil, err
 		}
 		cfg := &configfile.Change{Path: config, Before: before, After: after}
-		res := &AuthResult{Provider: provider, ConfigFile: config, DryRun: opts.DryRun, Changed: cfg.Changed()}
+		res := &AuthResult{Provider: provider, ConfigFile: config, Changed: cfg.Changed()}
 		var changes []*configfile.Change
 		if provider == "openai" {
 			data, err := os.ReadFile(source)
@@ -131,20 +130,16 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		}
 		return res, append(changes, cfg), nil
 	}
-	res, _, err := prepare()
-	if err != nil {
-		return nil, err
-	}
 	var refreshed *CatalogResult
 	if provider == "zenmux" {
-		refreshed, err = s.refresh(ctx, catalog, opts.DryRun)
+		// Validate the current config before replacing the catalog.
+		if _, _, err := prepare(); err != nil {
+			return nil, err
+		}
+		refreshed, err = s.refresh(ctx, catalog)
 		if err != nil {
 			return nil, err
 		}
-		res.Catalog = refreshed
-	}
-	if opts.DryRun {
-		return res, nil
 	}
 	// Re-read under lock after the network round trip, even for a no-op switch.
 	apply := func() (*AuthResult, error) {
@@ -174,14 +169,14 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		}
 		return res, nil
 	}
-	res, err = apply()
+	res, err := apply()
 	if err != nil && refreshed != nil {
 		return nil, fmt.Errorf("catalog refreshed, but the account switch failed: %w", err)
 	}
 	return res, err
 }
 
-func (s *Service) Refresh(ctx context.Context, outputFile string, dryRun bool) (*CatalogResult, error) {
+func (s *Service) Refresh(ctx context.Context, outputFile string) (*CatalogResult, error) {
 	home, err := codexHome()
 	if err != nil {
 		return nil, err
@@ -208,5 +203,5 @@ func (s *Service) Refresh(ctx context.Context, outputFile string, dryRun bool) (
 			}
 		}
 	}
-	return s.refresh(ctx, outputFile, dryRun)
+	return s.refresh(ctx, outputFile)
 }

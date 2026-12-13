@@ -18,7 +18,6 @@ func NewService() *Service { return &Service{download: zenmux.DownloadPublic} }
 
 type Options struct {
 	PatchFile  string
-	DryRun     bool
 	ModelsOnly bool
 }
 
@@ -27,7 +26,6 @@ type Result struct {
 	ConfigFile string `json:"config_file"`
 	ModelsOnly bool   `json:"models_only"`
 	ModelCount int    `json:"model_count"`
-	DryRun     bool   `json:"dry_run"`
 	Changed    bool   `json:"changed"`
 	BackupFile string `json:"backup_file,omitempty"`
 }
@@ -66,8 +64,8 @@ func (s *Service) Sync(ctx context.Context, opts Options) (*Result, error) {
 	}
 	change := &configfile.Change{Path: path, Before: before, After: after}
 	res := &Result{Provider: "zenmux", ConfigFile: path, ModelsOnly: opts.ModelsOnly,
-		ModelCount: len(models), DryRun: opts.DryRun, Changed: change.Changed()}
-	if opts.DryRun || !res.Changed {
+		ModelCount: len(models), Changed: change.Changed()}
+	if !res.Changed {
 		return res, nil
 	}
 	unlock, err := configfile.Lock(path)

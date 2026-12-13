@@ -43,8 +43,8 @@ func newRoot(o *options) *cobra.Command {
 Run without arguments in a terminal for the interactive workspace.
 Direct commands print readable results. Pipe stdout or pass --json for automation.`, Example: `  thinkthinking
   thinkthinking convert article.md --preview
-  thinkthinking codex switch openai --dry-run
-  thinkthinking dsh switch zenmux --dry-run
+  thinkthinking codex switch openai
+  thinkthinking dsh switch zenmux
   thinkthinking --json config list`, SilenceErrors: true, SilenceUsage: true, Args: cobra.NoArgs,
 		PersistentPreRun: func(cmd *cobra.Command, args []string) {
 			c := app.New(app.Options{ConfigPath: o.config, Pretty: o.pretty, Quiet: o.quiet, Verbose: o.verbose, Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr()})

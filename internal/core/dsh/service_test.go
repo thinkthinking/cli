@@ -42,15 +42,8 @@ func TestAuth(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("ZENMUX_API_KEY", "test-private-value")
 	s := service(t)
-	res, err := s.Sync(t.Context(), Options{DryRun: true})
-	if err != nil || !res.DryRun || !res.Changed || res.ModelCount != 3 {
-		t.Fatalf("dry run: %+v %v", res, err)
-	}
-	if _, err := os.Stat(filepath.Join(home, ".dsh")); !os.IsNotExist(err) {
-		t.Fatal("dry run created a directory")
-	}
-	res, err = s.Sync(t.Context(), Options{})
-	if err != nil || !res.Changed || res.BackupFile != "" {
+	res, err := s.Sync(t.Context(), Options{})
+	if err != nil || !res.Changed || res.BackupFile != "" || res.ModelCount != 3 {
 		t.Fatalf("create: %+v %v", res, err)
 	}
 	data := read(t, filepath.Join(home, ".dsh", "profiles", "desktop", "cordis.patch.yml"))

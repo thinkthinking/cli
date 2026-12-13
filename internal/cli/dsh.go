@@ -17,17 +17,13 @@ func newDSHCmd(o *options) *cobra.Command {
 		if path == "" || strings.HasPrefix(path, "-") {
 			return output.New(output.CodeInvalidInput, "--patch-file needs a path; prefix filenames starting with '-' with ./")
 		}
-		// Like Codex, `refresh` is a direct command; the long alias with no
-		// provider opens a preview screen instead of modifying a live file.
+		// Like Codex, the legacy alias with no provider opens the provider menu.
 		if len(args) == 0 && cmd.CalledAs() != "refresh" {
 			entry := "dsh"
 			if cmd.Name() != "dsh" {
 				entry += "-" + cmd.Name()
 			}
 			var extra []string
-			if opts.DryRun {
-				extra = append(extra, "--dry-run")
-			}
 			if cmd.Flags().Changed("patch-file") {
 				extra = append(extra, "--patch-file="+opts.PatchFile)
 			}
@@ -45,12 +41,10 @@ func newDSHCmd(o *options) *cobra.Command {
 	cmd := &cobra.Command{
 		Use: "dsh", Aliases: []string{"deepseek-harness"}, Short: "Manage ZenMux models for DeepSeek Harness",
 		Example: `  thinkthinking dsh
-  thinkthinking dsh switch zenmux --dry-run
   thinkthinking dsh switch zenmux
   thinkthinking dsh refresh`,
 		Args: cobra.NoArgs, RunE: run,
 	}
-	cmd.PersistentFlags().BoolVar(&opts.DryRun, "dry-run", false, "Download and validate without writing files")
 	cmd.PersistentFlags().StringVar(&opts.PatchFile, "patch-file", dsh.DefaultPatch, "DeepSeek Harness profile patch")
 	valid := cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs)
 	cmd.AddCommand(&cobra.Command{

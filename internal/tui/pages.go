@@ -25,17 +25,6 @@ func back(label string) item {
 func form(title, note string, fields []field, submit func(*model, []string) tea.Cmd) page {
 	return page{title: title, note: note, fields: fields, values: make([]string, len(fields)), submit: submit}
 }
-func (m *model) previewChanges(title, note, applyHint string, args ...string) page {
-	preview := slices.Clone(args)
-	if !m.dry {
-		preview = append(preview, "--dry-run")
-	}
-	items := []item{run("Preview changes", "Validate without replacing live files.", preview...)}
-	if !m.dry {
-		items = append(items, run("Apply changes", applyHint, args...))
-	}
-	return menu(title, note, items...)
-}
 func (m *model) section(id string) page {
 	switch id {
 	case "home":
@@ -74,40 +63,32 @@ func (m *model) section(id string) page {
 		})
 	case "codex":
 		return menu("Codex providers", "Close Codex before switching providers and restart it afterward.",
-			goTo("Switch provider", "Preview or apply a provider switch.", "switch"),
-			goTo("Refresh model catalog", "Validate the ZenMux catalog without switching accounts.", "refresh"),
+			goTo("Switch provider", "Choose OpenAI or ZenMux.", "switch"),
+			run("Refresh model catalog", "Update the ZenMux catalog without switching accounts.", "codex", "refresh", "zenmux"),
 		)
 	case "switch":
-		return menu("Switch provider", "Select the provider you want to use.",
-			goTo("OpenAI", "Restore your trusted local authentication backup.", "openai"),
-			goTo("ZenMux", "Refresh the catalog and set the Responses provider.", "zenmux"),
-		)
-	case "openai", "zenmux", "refresh":
-		args := []string{"codex", "switch", id}
-		title := "Switch to OpenAI"
-		if id == "zenmux" {
-			title = "Switch to ZenMux"
-		}
-		if id == "refresh" {
-			title = "Refresh ZenMux catalog"
-			args = []string{"codex", "refresh", "zenmux"}
-		}
-		note := "Preview first. Apply changes only when you are ready."
+		note := "Press Enter to switch providers immediately."
 		if slices.Contains(m.extra, "--full-access-preset") {
-			note = "Warning: applying disables sandbox and approvals. Switching back does not undo this."
+			note = "Warning: switching to ZenMux disables sandbox and approvals. Switching back does not undo this."
 		}
-		return m.previewChanges(title, note, "Write changes to the local Codex installation.", args...)
+		return menu("Switch provider", note,
+			run("OpenAI", "Restore your trusted local authentication backup.", "codex", "switch", "openai"),
+			run("ZenMux", "Refresh the catalog and set the Responses provider.", "codex", "switch", "zenmux"),
+		)
+	case "refresh":
+		return menu("Refresh model catalog", "Choose the provider to refresh.",
+			run("ZenMux", "Update the catalog without switching accounts.", "codex", "refresh", "zenmux"))
 	case "dsh":
 		return menu("DeepSeek Harness", "Manage ZenMux without changing your default model.",
-			goTo("Configure ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh-switch"),
-			goTo("Refresh ZenMux models", "Keep existing provider settings.", "dsh-refresh"),
+			run("Configure ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh", "switch", "zenmux"),
+			run("Refresh ZenMux models", "Replace the model list and keep provider settings.", "dsh", "refresh", "zenmux"),
 		)
 	case "dsh-switch":
-		return m.previewChanges("Configure ZenMux", "DeepSeek Harness will use ZENMUX_API_KEY at runtime.",
-			"Update the provider and its models in the profile patch.", "dsh", "switch", "zenmux")
+		return menu("DeepSeek Harness", "Choose the provider to configure.",
+			run("ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh", "switch", "zenmux"))
 	case "dsh-refresh":
-		return m.previewChanges("Refresh ZenMux models", "Only the model list in the DeepSeek Harness profile will be replaced.",
-			"Replace the existing list, including manual model edits.", "dsh", "refresh", "zenmux")
+		return menu("DeepSeek Harness", "Choose the provider to refresh.",
+			run("ZenMux", "Replace the model list and keep provider settings.", "dsh", "refresh", "zenmux"))
 	case "settings":
 		return menu("Configuration", "Inspect effective settings. Credentials are redacted in the list.",
 			run("View settings", "Show merged settings, with secrets masked.", "config", "list"),

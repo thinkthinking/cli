@@ -91,15 +91,7 @@ func TestSwitchAndRefresh(t *testing.T) {
 	original := "# my settings\nsandbox_mode = 'read-only'\n[profiles.other]\nmodel_provider = 'other'\n"
 	writeFixture(t, config, original)
 	writeFixture(t, auth, `{"token":"synthetic-old"}`)
-	res, err := s.Auth(ctx, "zenmux", AuthOptions{DryRun: true})
-	if err != nil || !res.Changed || res.Catalog.Selectable != 2 {
-		t.Fatalf("preview: %+v %v", res, err)
-	}
-	absent(t, filepath.Dir(dest))
-	if readFixture(t, config) != original {
-		t.Fatal("dry-run changed config")
-	}
-	stats, err := s.Refresh(ctx, "", false)
+	stats, err := s.Refresh(ctx, "")
 	if err != nil || stats.Counts != (Counts{Total: 5, Selectable: 2, Entries: 3, Excluded: 3, UnverifiedTools: 1}) {
 		t.Fatalf("refresh: %+v %v", stats, err)
 	}
@@ -115,8 +107,8 @@ func TestSwitchAndRefresh(t *testing.T) {
 		t.Fatalf("bad catalog: %s", serialized)
 	}
 	for i := 0; i < 2; i++ {
-		res, err = s.Auth(ctx, "zenmux", AuthOptions{})
-		if err != nil || res.Changed != (i == 0) || res.Catalog == nil {
+		res, err := s.Auth(ctx, "zenmux", AuthOptions{})
+		if err != nil || res.Changed != (i == 0) || res.Catalog == nil || res.Catalog.Selectable != 2 {
 			t.Fatalf("switch %d: %+v %v", i, res, err)
 		}
 		if i == 0 && readFixture(t, res.BackupFile) != original {
@@ -129,7 +121,7 @@ func TestSwitchAndRefresh(t *testing.T) {
 	source := filepath.Join(home, "auth.json.bck")
 	writeFixture(t, source, `{"token":"synthetic-new"}`)
 	offline := &Service{}
-	res, err = offline.Auth(ctx, "openai", AuthOptions{})
+	res, err := offline.Auth(ctx, "openai", AuthOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +181,7 @@ func TestFailuresPreserveState(t *testing.T) {
 	if err := os.Mkdir(dest+".lock", 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Refresh(t.Context(), "", false); err == nil {
+	if _, err := s.Refresh(t.Context(), ""); err == nil {
 		t.Fatal("ignored refresh lock")
 	}
 	if err := os.Remove(dest + ".lock"); err != nil {

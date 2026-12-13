@@ -13,7 +13,7 @@ import (
 func key(m *model, k rune) tea.Cmd { _, c := m.Update(tea.KeyPressMsg{Code: k}); return c }
 func TestWorkspaceNavigation(t *testing.T) {
 	calls := 0
-	m := newModel(context.Background(), "home", nil, false, true, func(_ context.Context, args []string) (string, error) {
+	m := newModel(context.Background(), "home", nil, true, func(_ context.Context, args []string) (string, error) {
 		calls++
 		if !reflect.DeepEqual(args, []string{"--version"}) {
 			t.Fatalf("unexpected args %v", args)
@@ -43,7 +43,7 @@ func TestWorkspaceNavigation(t *testing.T) {
 }
 func TestDraftExplicitConfirmation(t *testing.T) {
 	var got []string
-	m := newModel(context.Background(), "wechat", nil, false, true, func(_ context.Context, args []string) (string, error) {
+	m := newModel(context.Background(), "wechat", nil, true, func(_ context.Context, args []string) (string, error) {
 		got = args
 		return "no credentials", errors.New("missing")
 	})
@@ -73,31 +73,33 @@ func TestDraftExplicitConfirmation(t *testing.T) {
 		t.Fatalf("args %v; %s", got, m.View().Content)
 	}
 }
-func TestDSHPreviewAndApply(t *testing.T) {
+func TestProviderActionsRunImmediately(t *testing.T) {
 	for _, tc := range []struct {
-		refresh, dry, apply bool
-		want                []string
+		entry  string
+		second bool
+		want   []string
 	}{
-		{false, false, false, []string{"dsh", "switch", "zenmux", "--dry-run"}},
-		{true, false, true, []string{"dsh", "refresh", "zenmux"}},
-		{true, true, false, []string{"dsh", "refresh", "zenmux"}}, // launch forwards the outer --dry-run
+		{"dsh", false, []string{"dsh", "switch", "zenmux"}},
+		{"dsh", true, []string{"dsh", "refresh", "zenmux"}},
+		{"dsh-switch", false, []string{"dsh", "switch", "zenmux"}},
+		{"dsh-refresh", false, []string{"dsh", "refresh", "zenmux"}},
+		{"codex", true, []string{"codex", "refresh", "zenmux"}},
+		{"refresh", false, []string{"codex", "refresh", "zenmux"}},
+		{"switch", false, []string{"codex", "switch", "openai"}},
+		{"switch", true, []string{"codex", "switch", "zenmux"}},
 	} {
 		var got []string
-		m := newModel(t.Context(), "dsh", nil, tc.dry, true, func(_ context.Context, args []string) (string, error) {
+		m := newModel(t.Context(), tc.entry, nil, true, func(_ context.Context, args []string) (string, error) {
 			got = args
 			return "done", nil
 		})
-		if tc.refresh {
-			key(m, tea.KeyDown)
-		}
-		key(m, tea.KeyEnter)
-		if m.items[m.cursor].label != "Preview changes" || (tc.dry && len(m.items) != 1) {
-			t.Fatal("unsafe default")
-		}
-		if tc.apply {
+		if tc.second {
 			key(m, tea.KeyDown)
 		}
 		cmd := key(m, tea.KeyEnter)
+		if cmd == nil || !m.busy {
+			t.Fatalf("%v did not start on Enter", tc.want)
+		}
 		m.Update(cmd())
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Fatalf("got %v, want %v", got, tc.want)
@@ -105,29 +107,20 @@ func TestDSHPreviewAndApply(t *testing.T) {
 	}
 }
 
-func TestCodexPreviewAndCancellation(t *testing.T) {
-	for _, dry := range []bool{false, true} {
-		m := newModel(context.Background(), "switch", nil, dry, true, func(ctx context.Context, args []string) (string, error) {
-			if ctx.Err() == nil {
-				t.Fatal("operation not cancelled")
-			}
-			if args[0] != "codex" || args[2] != "openai" {
-				t.Fatal(args)
-			}
-			return "cancelled", ctx.Err()
-		})
-		key(m, tea.KeyEnter)
-		if m.items[0].label != "Preview changes" || (dry && len(m.items) != 1) {
-			t.Fatal("unsafe default")
+func TestCodexCancellation(t *testing.T) {
+	m := newModel(t.Context(), "switch", nil, true, func(ctx context.Context, args []string) (string, error) {
+		if ctx.Err() == nil {
+			t.Fatal("operation not cancelled")
 		}
-		c := key(m, tea.KeyEnter)
-		key(m, tea.KeyEsc)
-		if !m.stopping || !m.busy {
-			t.Fatal("left active operation")
-		}
-		m.Update(c())
-		if m.busy {
-			t.Fatal("operation did not finish")
-		}
+		return "cancelled", ctx.Err()
+	})
+	c := key(m, tea.KeyEnter)
+	key(m, tea.KeyEsc)
+	if !m.stopping || !m.busy {
+		t.Fatal("left active operation")
+	}
+	m.Update(c())
+	if m.busy {
+		t.Fatal("operation did not finish")
 	}
 }

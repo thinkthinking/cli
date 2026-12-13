@@ -56,15 +56,16 @@ def main():
         session(binary, env, [], [(None, b'Start here'), (b'\x1b[B', b'Switch provider'),
             (b'\x1b[A', b'Convert articles'), (b'\x1b[A', b'version and commit'),
             (b'\r', b'commit:'), (b'\r', b'Choose a tool'), (b'q', b'\x1b[?1049l')])
-        # Check legacy entry, actual provider preview and absence of secret material.
+        # Selecting a provider applies it immediately in the isolated profile.
         Path(home, 'auth.json.bck').write_text('{"token":"fixture-secret"}')
-        trace = session(binary, env, ['codex', 'auth', '--dry-run'], [(None, b'Switch provider'),
-            (b'\r', b'Preview changes'), (b'\r', b'no live files changed'), (b'q', b'\x1b[?1049l')])
-        assert b'fixture-secret' not in trace and not Path(home, 'auth.json').exists()
-        # Enter the DSH preview without network access or a live profile.
-        trace = session(binary, env, ['dsh', '--dry-run'], [(None, b'Configure ZenMux'),
-            (b'\r', b'Preview changes'), (b'q', b'\x1b[?1049l')])
-        assert b'Apply changes' not in trace and not Path(home, '.dsh').exists()
+        trace = session(binary, env, ['codex', 'auth'], [(None, b'Switch provider'),
+            (b'\r', b'Codex operation complete'), (b'q', b'\x1b[?1049l')])
+        assert b'fixture-secret' not in trace and Path(home, 'auth.json').exists()
+        # A missing ZenMux provider fails before any network request.
+        session(binary, env, ['dsh'], [(None, b'Configure ZenMux'),
+            (b'\x1b[B', b'Replace the model list'), (b'\r', b'ZenMux is not configured'),
+            (b'q', b'\x1b[?1049l')])
+        assert not Path(home, '.dsh').exists()
     print('Terminal smoke tests passed.')
 
 

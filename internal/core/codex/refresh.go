@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"time"
 
@@ -56,22 +55,14 @@ type CatalogResult struct {
 	Counts
 	OutputFile  string    `json:"output_file"`
 	RefreshedAt time.Time `json:"refreshed_at"`
-	DryRun      bool      `json:"dry_run"`
 }
 
-func (s *Service) refresh(ctx context.Context, path string, dryRun bool) (*CatalogResult, error) {
-	// Even dry-run runs the real loader, but never creates CODEX_HOME or a
-	// production catalog/snapshot/lock just to stage its own candidate file.
-	dir := filepath.Dir(path)
-	if dryRun {
-		dir = os.TempDir()
-	} else {
-		unlock, err := configfile.Lock(path)
-		if err != nil {
-			return nil, err
-		}
-		defer unlock()
+func (s *Service) refresh(ctx context.Context, path string) (*CatalogResult, error) {
+	unlock, err := configfile.Lock(path)
+	if err != nil {
+		return nil, err
 	}
+	defer unlock()
 	bundled, err := s.models(ctx, "--bundled")
 	if err != nil {
 		return nil, err
@@ -97,7 +88,7 @@ func (s *Service) refresh(ctx context.Context, path string, dryRun bool) (*Catal
 		return nil, err
 	}
 	data = append(data, '\n')
-	staged, err := configfile.PrivateTemp(filepath.Join(dir, filepath.Base(path)), ".*.tmp", data)
+	staged, err := configfile.PrivateTemp(path, ".*.tmp", data)
 	if err != nil {
 		return nil, err
 	}
@@ -124,10 +115,7 @@ func (s *Service) refresh(ctx context.Context, path string, dryRun bool) (*Catal
 	if !slices.Equal(got, want) {
 		return nil, errors.New("Codex loaded a different catalog; the existing catalog was preserved")
 	}
-	res := &CatalogResult{Counts: counts, OutputFile: path, RefreshedAt: time.Now().UTC(), DryRun: dryRun}
-	if dryRun {
-		return res, nil
-	}
+	res := &CatalogResult{Counts: counts, OutputFile: path, RefreshedAt: time.Now().UTC()}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

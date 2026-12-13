@@ -68,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/in
 | 已知要做什么 | 直接运行 `thinkthinking convert article.md` 等命令，显示摘要、路径和可操作的错误，而不是一屏 JSON。 |
 | 脚本和 Agent | stdout 进入管道时自动输出 JSON；PTY 中用 `--json` 固定格式，`--pretty` 输出缩进 JSON。`--text` 可强制在管道中输出文本。 |
 
-工作台可转换 Markdown、预览或保存 HTML、创建微信草稿、预演或切换 Codex 供应商、查看配置和设置主题。创建草稿前会展示摘要，默认选项是返回编辑。结果页可上下滚动，Enter 回到入口。非交互场景不会弹出菜单。
+工作台可转换 Markdown、预览或保存 HTML、创建微信草稿、管理 Codex 和 DeepSeek Harness 供应商、查看配置和设置主题。选择供应商或刷新模型后按 Enter 立即执行。创建草稿前仍会展示摘要，默认选项是返回编辑。结果页可上下滚动，Enter 回到入口。非交互场景不会弹出菜单。
 
 旧命令 `wechat convert`、`wechat post`、`codex auth` 和 `codex refresh-models zenmux` 仍然可用。
 
@@ -113,7 +113,7 @@ thinkthinking draft article.md \
 | `thinkthinking codex` | 在终端逐级选择操作、供应商 |
 | `thinkthinking codex switch zenmux\|openai` | 切换 Codex 的供应商配置，不执行登录 |
 | `thinkthinking codex refresh` | 只更新 ZenMux 模型列表，不切换供应商 |
-| `thinkthinking dsh` | 打开 DeepSeek Harness 工作台，默认选中预演 |
+| `thinkthinking dsh` | 打开 DeepSeek Harness 工作台 |
 | `thinkthinking dsh switch zenmux` | 配置 ZenMux 并同步模型，不切换默认模型 |
 | `thinkthinking dsh refresh` | 仅更新已有 ZenMux 供应商的模型列表 |
 
@@ -125,7 +125,6 @@ thinkthinking draft article.md \
 
 ```bash
 thinkthinking codex                              # 交互：先选操作，再选供应商；q 取消
-thinkthinking codex switch zenmux --dry-run         # 预演切换，仍会下载并验证模型目录
 thinkthinking codex switch zenmux                   # 验证成功后才切换
 thinkthinking codex refresh         # 只刷新；不会切换供应商或恢复认证
 thinkthinking codex switch openai                   # 从 auth.json.bck 恢复，不联网
@@ -136,12 +135,11 @@ thinkthinking codex switch openai --auth-file /private/path/openai.json
 - **ZenMux**：需要可访问 ZenMux 公开模型列表的网络，以及支持 `codex debug models` 和 `model_catalog_json` 的本机 Codex CLI（可用 `CODEX_BIN` 指定）。按文本输入/输出、Responses 协议、工具能力筛选并让本机 Codex 试加载；失败不覆盖旧目录或切换账户。即使已是 ZenMux，`switch zenmux` 也会刷新。实际调用模型时请在启动 Codex 的环境中设置 `ZENMUX_API_KEY`；CLI 不读取 `.env`、不写入 Key，也不执行登录。见 [ZenMux 的 Codex 接入指南](https://docs.zenmux.ai/zh/best-practices/codex)。
 - **配置与权限**：默认仅写 `model_provider`、`model_catalog_json` 和 `[model_providers.zenmux]` 的接入字段，保留模型选择、沙箱、审批和其他设置。如果确实需要参考脚本完整的八项预设，可显式传 `switch zenmux --full-access-preset`。**这会设置 `approval_policy="never"` 和 `sandbox_mode="danger-full-access"`，切回 OpenAI 不会撤销。**
 - **OpenAI**：默认从 `CODEX_HOME/auth.json.bck` 恢复 `auth.json`，只移除 ZenMux 的顶层选择器；不会删除模型目录或 provider 段。请自行准备可信的 OpenAI 认证备份（或指定 `--auth-file`）；备份缺失或不是非空 JSON 对象时不会写入任何账户文件。若已有其他供应商处于选中状态，会拒绝覆盖。切换前后不应提交或分享认证文件及其备份。
-- **结果与备份**：默认目录为 `CODEX_HOME/model-catalogs/zenmux.json`，同目录保存 `.source.json` 来源快照；单独刷新可用 `--output <文件>` 改写目标，不会更新 Codex 配置引用。账户文件有变化才创建私有 `.bak.*` 备份并逐文件替换，失败时回滚；若目录已刷新而账户写入失败，错误会明确说明。`--dry-run` 不替换正式文件。非交互环境须写全命令；不会等待键盘输入。
+- **结果与备份**：默认目录为 `CODEX_HOME/model-catalogs/zenmux.json`，同目录保存 `.source.json` 来源快照；单独刷新可用 `--output <文件>` 改写目标，不会更新 Codex 配置引用。账户文件有变化才创建私有 `.bak.*` 备份并逐文件替换，失败时回滚；若目录已刷新而账户写入失败，错误会明确说明。非交互环境须写全命令；不会等待键盘输入。
 
 ### 管理 DeepSeek Harness
 
 ```bash
-thinkthinking dsh switch zenmux --dry-run  # 下载并预演，不写文件
 thinkthinking dsh switch zenmux            # 配置接入并同步模型
 thinkthinking dsh refresh                  # 只刷新已有模型列表
 thinkthinking dsh refresh --patch-file ./cordis.patch.yml
@@ -149,7 +147,7 @@ thinkthinking dsh refresh --patch-file ./cordis.patch.yml
 
 - `switch zenmux`（别名 `auth zenmux`）在 `llm-pi-ai` 的 `config.providers.zenmux` 下设置 `displayName: ZenMux`、`api: anthropic-messages`、`baseURL: https://zenmux.ai/api/anthropic` 和 `apiKeyEnv: ZENMUX_API_KEY`。刷新无需密钥，调用模型时请确保 DSH 能获取 `ZENMUX_API_KEY`。
 - `refresh`（也可写 `refresh-models zenmux`）仅替换整个 `models` 列表，包括手工修改的模型项。按 [ZenMux 接口](https://zenmux.ai/api/anthropic/v1/models) 顺序同步 ID、名称、上下文、输出上限和 DSH 支持的 `text` / `image` 输入。缺失的上限使用 DSH 默认值。所有模型统一使用 `off: null`、`low: low`、`medium: medium`、`high: high`。
-- 两条命令默认编辑 `~/.dsh/profiles/desktop/cordis.patch.yml`，可用 `--patch-file` 指定其他文件。已有文件发生变化时先创建同目录的私有 `.bak.*` 备份。`--dry-run` 只预演，不写入文件。两条命令都不修改其他供应商或默认模型。
+- 两条命令默认编辑 `~/.dsh/profiles/desktop/cordis.patch.yml`，可用 `--patch-file` 指定其他文件。已有文件发生变化时先创建同目录的私有 `.bak.*` 备份。两条命令都不修改其他供应商或默认模型。
 
 ### wechat convert
 

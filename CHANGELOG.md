@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 · 2026-12-13
 
-- Configure ZenMux for DeepSeek Harness with `dsh switch zenmux` or refresh its model list with `dsh refresh`. Both operations support `--dry-run` and the terminal workspace.
+- Configure ZenMux for DeepSeek Harness with `dsh switch zenmux` or refresh its model list with `dsh refresh`.
+- Selecting a provider or model refresh in the workspace now applies the change immediately. Validation and backups still run automatically.
+- **Migration:** Codex and DeepSeek Harness no longer accept `--dry-run` or emit `dry_run`. Commands using the removed flag fail without writing files. Markdown browser previews are unchanged.
 
 ## 0.2.0 · 2026-12-09
 

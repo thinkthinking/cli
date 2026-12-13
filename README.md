@@ -58,7 +58,7 @@ To pin a release, set `THINKTHINKING_VERSION` before `bash` (for example, `THINK
 | Save the actual HTML | `thinkthinking convert article.md -o article.html` |
 | Parse a result in a script | `thinkthinking --json config list` or `thinkthinking config list \| jq .data` |
 
-**Workspace controls:** ↑/↓ or j/k to move, Enter to select, Esc to go back, q to quit a menu. The workspace supports article conversion, HTML preview/export, draft creation, Codex and DeepSeek Harness providers, and configuration. Draft creation asks for confirmation; provider changes default to a preview. Scroll long results with ↑/↓ and press Enter to return.
+**Workspace controls:** ↑/↓ or j/k to move, Enter to select, Esc to go back, q to quit a menu. The workspace supports article conversion, HTML preview/export, draft creation, Codex and DeepSeek Harness providers, and configuration. Draft creation asks for confirmation. Selecting a provider or a model refresh runs the operation immediately. Scroll long results with ↑/↓ and press Enter to return.
 
 **Output contract:** A terminal gets readable text, with errors on stderr. Piped or redirected stdout gets one JSON envelope, including on errors (nonzero exit). `--json` forces JSON even in a pseudo-terminal, `--pretty` requests indented JSON, and `--text` forces text through a pipe. The workspace never opens in JSON mode or without an interactive terminal. Help and shell completions remain plain text.
 
@@ -109,7 +109,6 @@ Global flags: `--json`, `--text`, `--config`, `--pretty`, `--quiet`, `--no-color
 
 ```bash
 thinkthinking codex
-thinkthinking codex switch zenmux --dry-run
 thinkthinking codex switch zenmux
 thinkthinking codex refresh
 thinkthinking codex switch openai
@@ -120,12 +119,11 @@ thinkthinking codex switch openai --auth-file /private/path/openai.json
 - ZenMux setup requires network access and a local Codex CLI that supports `codex debug models` and `model_catalog_json`. Set `CODEX_BIN` to override the Codex executable. Catalog entries are filtered and tested with the local Codex CLI before replacing the existing catalog. Set `ZENMUX_API_KEY` in the environment that launches Codex; `thinkthinking` does not read `.env` files, save the key, or log in. See the [ZenMux Codex guide](https://docs.zenmux.ai/zh/best-practices/codex).
 - The default ZenMux switch preserves unrelated settings. `--full-access-preset` explicitly sets `approval_policy="never"` and `sandbox_mode="danger-full-access"`; switching back to OpenAI does **not** undo those settings.
 - Switching back to OpenAI restores a valid, nonempty JSON object from `CODEX_HOME/auth.json.bck` or `--auth-file` and removes only the ZenMux selectors. Prepare your own trusted backup and never share or commit authentication files.
-- The catalog is written to `CODEX_HOME/model-catalogs/zenmux.json` with a `.source.json` snapshot. `refresh zenmux --output <file>` writes to a different path without changing Codex's config reference. Changed account files receive private `.bak.*` backups. `--dry-run` leaves the live files unchanged.
+- The catalog is written to `CODEX_HOME/model-catalogs/zenmux.json` with a `.source.json` snapshot. `refresh zenmux --output <file>` writes to a different path without changing Codex's config reference. Changed account files receive private `.bak.*` backups.
 
 ### Manage DeepSeek Harness
 
 ```bash
-thinkthinking dsh switch zenmux --dry-run
 thinkthinking dsh switch zenmux
 thinkthinking dsh refresh
 thinkthinking dsh refresh --patch-file ./cordis.patch.yml
@@ -133,7 +131,7 @@ thinkthinking dsh refresh --patch-file ./cordis.patch.yml
 
 - `switch zenmux` (alias `auth zenmux`) sets up the `llm-pi-ai` ZenMux provider using Anthropic Messages at `https://zenmux.ai/api/anthropic`. Only the `ZENMUX_API_KEY` reference is saved. The public catalog needs no key; make the key available to DeepSeek Harness when using the models.
 - `refresh` (also `refresh-models zenmux`) replaces only the provider's `models` list, including manual model edits. It keeps the [ZenMux API](https://zenmux.ai/api/anthropic/v1/models) order, names, token limits and supported `text` / `image` inputs. Missing limits use Harness defaults. Every model gets `off: null`, `low: low`, `medium: medium` and `high: high`.
-- Both commands target `~/.dsh/profiles/desktop/cordis.patch.yml` unless you pass `--patch-file`. Use `--dry-run` to validate without writing. Changed files receive a private `.bak.*` backup before replacement. Neither command changes the default model or other providers.
+- Both commands target `~/.dsh/profiles/desktop/cordis.patch.yml` unless you pass `--patch-file`. Changed files receive a private `.bak.*` backup before replacement. Neither command changes the default model or other providers.
 
 ### Convert Markdown for WeChat
 

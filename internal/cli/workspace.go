@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -14,7 +13,7 @@ import (
 
 func launch(cmd *cobra.Command, o *options, entry string, extra []string) error {
 	if !o.interactive(cmd) {
-		return output.New(output.CodeInvalidInput, "the workspace requires an interactive terminal. Specify a command, e.g. config list or codex switch openai --dry-run")
+		return output.New(output.CodeInvalidInput, "the workspace requires an interactive terminal. Specify a command, e.g. config list")
 	}
 	run := func(ctx context.Context, args []string) (string, error) {
 		// Invoke the same Cobra handlers without spawning a shell or sharing mutable flags.
@@ -42,5 +41,5 @@ func launch(cmd *cobra.Command, o *options, entry string, extra []string) error 
 		}
 		return buf.String(), err
 	}
-	return tui.Run(cmd.Context(), cmd.InOrStdin(), cmd.ErrOrStderr(), entry, extra, slices.Contains(extra, "--dry-run"), o.noColor || os.Getenv("NO_COLOR") != "", run)
+	return tui.Run(cmd.Context(), cmd.InOrStdin(), cmd.ErrOrStderr(), entry, extra, o.noColor || os.Getenv("NO_COLOR") != "", run)
 }

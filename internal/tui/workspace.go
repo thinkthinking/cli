@@ -46,14 +46,14 @@ type model struct {
 	busy, stopping        bool
 	result                *outcome
 	offset, width, height int
-	noColor, dry          bool
+	noColor               bool
 	extra                 []string
 }
 
-func Run(ctx context.Context, in io.Reader, out io.Writer, entry string, extra []string, dry, noColor bool, run Runner) error {
+func Run(ctx context.Context, in io.Reader, out io.Writer, entry string, extra []string, noColor bool, run Runner) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	m := newModel(ctx, entry, extra, dry, noColor, run)
+	m := newModel(ctx, entry, extra, noColor, run)
 	opts := []tea.ProgramOption{tea.WithContext(ctx), tea.WithInput(in), tea.WithOutput(out)}
 	if noColor {
 		opts = append(opts, tea.WithColorProfile(colorprofile.ASCII))
@@ -61,8 +61,8 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, entry string, extra [
 	_, err := tea.NewProgram(m, opts...).Run()
 	return err
 }
-func newModel(ctx context.Context, entry string, extra []string, dry, noColor bool, run Runner) *model {
-	m := &model{ctx: ctx, run: run, width: 80, height: 24, dry: dry, noColor: noColor, extra: extra}
+func newModel(ctx context.Context, entry string, extra []string, noColor bool, run Runner) *model {
+	m := &model{ctx: ctx, run: run, width: 80, height: 24, noColor: noColor, extra: extra}
 	m.start = m.section(entry)
 	m.page = m.start
 	return m
