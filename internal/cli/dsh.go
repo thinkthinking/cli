@@ -17,11 +17,10 @@ func newDSHCmd(o *options) *cobra.Command {
 		if path == "" || strings.HasPrefix(path, "-") {
 			return output.New(output.CodeInvalidInput, "--patch-file needs a path; prefix filenames starting with '-' with ./")
 		}
-		// Like Codex, the legacy alias with no provider opens the provider menu.
-		if len(args) == 0 && cmd.CalledAs() != "refresh" {
+		if len(args) == 0 && cmd.Name() != "refresh" {
 			entry := "dsh"
-			if cmd.Name() != "dsh" {
-				entry += "-" + cmd.Name()
+			if cmd.Name() == "switch" {
+				entry = "dsh-switch"
 			}
 			var extra []string
 			if cmd.Flags().Changed("patch-file") {
@@ -39,7 +38,7 @@ func newDSHCmd(o *options) *cobra.Command {
 		return services(cmd).Output.Success(result)
 	}
 	cmd := &cobra.Command{
-		Use: "dsh", Aliases: []string{"deepseek-harness"}, Short: "Manage ZenMux models for DeepSeek Harness",
+		Use: "dsh", Short: "Manage ZenMux models for DeepSeek Harness",
 		Example: `  thinkthinking dsh
   thinkthinking dsh switch zenmux
   thinkthinking dsh refresh`,
@@ -48,13 +47,13 @@ func newDSHCmd(o *options) *cobra.Command {
 	cmd.PersistentFlags().StringVar(&opts.PatchFile, "patch-file", dsh.DefaultPatch, "DeepSeek Harness profile patch")
 	valid := cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs)
 	cmd.AddCommand(&cobra.Command{
-		Use: "switch [zenmux]", Aliases: []string{"auth"}, Short: "Configure ZenMux and refresh models without changing the default model",
+		Use: "switch [zenmux]", Short: "Configure ZenMux and refresh models without changing the default model",
 		Long: `Configure Anthropic Messages and refresh the ZenMux model list. DeepSeek Harness
 needs ZENMUX_API_KEY at runtime. Only the key reference is saved.`,
 		ValidArgs: []string{"zenmux"}, Args: valid, RunE: run,
 	}, &cobra.Command{
-		Use: "refresh [zenmux]", Aliases: []string{"refresh-models"}, Short: "Replace only the model list of an existing ZenMux provider",
-		ValidArgs: []string{"zenmux"}, Args: valid, RunE: run,
+		Use: "refresh", Short: "Replace only the model list of an existing ZenMux provider",
+		Args: cobra.NoArgs, RunE: run,
 	})
 	return cmd
 }

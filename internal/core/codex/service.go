@@ -22,15 +22,29 @@ type Service struct {
 
 func NewService() *Service { return &Service{download: zenmux.DownloadPublic, models: debugModels} }
 
-func codexHome() (string, error) {
-	if p := os.Getenv("CODEX_HOME"); p != "" {
-		return configfile.AbsolutePath(p)
+// Desktop and CLI share this file. Check it before taking locks (which create
+// directories), contacting ZenMux, or trying to restore authentication.
+func installedHome() (string, error) {
+	home := os.Getenv("CODEX_HOME")
+	if home == "" {
+		home = "~/.codex"
 	}
-	p, err := os.UserHomeDir()
+	home, err := configfile.AbsolutePath(home)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(p, ".codex"), nil
+	path := filepath.Join(home, "config.toml")
+	info, err := os.Stat(path)
+	if os.IsNotExist(err) {
+		return "", output.Newf(output.CodeFileNotFound, "Codex configuration not found at %s; install and start Codex Desktop or Codex CLI, or check CODEX_HOME", path)
+	}
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", output.Newf(output.CodeConfigError, "expected a regular Codex configuration file at %s", path)
+	}
+	return home, nil
 }
 
 func catalogIn(home string) string { return filepath.Join(home, "model-catalogs", "zenmux.json") }
@@ -64,7 +78,7 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 	if opts.FullAccessPreset && provider != "zenmux" {
 		return nil, output.New(output.CodeInvalidInput, "--full-access-preset is only valid when switching to zenmux")
 	}
-	home, err := codexHome()
+	home, err := installedHome()
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +110,7 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		}
 	}
 	prepare := func() (*AuthResult, []*configfile.Change, error) {
-		before, err := configfile.ReadOptional(config)
+		before, err := os.ReadFile(config)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -177,7 +191,7 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 }
 
 func (s *Service) Refresh(ctx context.Context, outputFile string) (*CatalogResult, error) {
-	home, err := codexHome()
+	home, err := installedHome()
 	if err != nil {
 		return nil, err
 	}

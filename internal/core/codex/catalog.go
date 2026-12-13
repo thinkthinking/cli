@@ -128,21 +128,18 @@ type Counts struct {
 	UnverifiedTools int `json:"unverified_tools"`
 }
 
-func buildCatalog(raw, bundled []byte, caps map[string]capability) (catalog, Counts, []string, error) {
+func buildCatalog(raw []byte, bundled []nativeModel, caps map[string]capability) (catalog, Counts, []string, error) {
 	var api struct {
 		Data []apiModel `json:"data"`
-	}
-	var local struct {
-		Models []nativeModel `json:"models"`
 	}
 	var out catalog
 	var counts Counts
 	excluded := []string{}
-	if json.Unmarshal(raw, &api) != nil || len(api.Data) == 0 || json.Unmarshal(bundled, &local) != nil || len(local.Models) == 0 {
-		return out, counts, nil, errors.New("invalid or empty ZenMux API response or built-in Codex catalog")
+	if json.Unmarshal(raw, &api) != nil || len(api.Data) == 0 {
+		return out, counts, nil, errors.New("invalid or empty ZenMux API response")
 	}
 	native := map[string]nativeModel{}
-	for _, m := range local.Models {
+	for _, m := range bundled {
 		native[m.Slug] = m
 	}
 	seen := map[string]bool{}

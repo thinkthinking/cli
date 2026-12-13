@@ -11,21 +11,15 @@ import (
 	"github.com/thinkthinking/cli/internal/core/wechat"
 )
 
-// markdownExts / htmlExts 是 post 命令按文件后缀自动判断正文类型的依据。
+// markdownExts / htmlExts 是 draft 命令按文件后缀自动判断正文类型的依据。
 var (
 	markdownExts = map[string]bool{".md": true, ".markdown": true, ".mdown": true, ".mkd": true}
 	htmlExts     = map[string]bool{".html": true, ".htm": true}
 )
 
-// newWeChatPostCmd 实现 `thinkthinking wechat post`：把一篇文章发布为微信公众号草稿
-// （自动转换、上传正文本地图片、上传封面）。
-//
-// 设计取舍：post 是「发一篇文章」的高频命令，刻意收敛参数——
-//   - 正文文件作为位置参数，按后缀自动判断 Markdown / HTML（.md → 转换，.html → 直传），
-//     不再要求用户区分 --markdown-file / --html-file。
-//   - --title / --author / --cover 三者必填，由 cobra 内置校验给出清晰错误
-//     （统一包装成 INVALID_INPUT JSON）。
-func newWeChatPostCmd() *cobra.Command {
+// newDraftCmd 实现 `thinkthinking draft`：转换 Markdown 或使用已有 HTML，
+// 上传正文本地图片和封面，创建微信公众号草稿。
+func newDraftCmd() *cobra.Command {
 	var (
 		title    string
 		theme    string
@@ -36,7 +30,7 @@ func newWeChatPostCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:     "post <file>",
+		Use:     "draft <file>",
 		Short:   "Create a WeChat draft from Markdown or HTML",
 		Long:    `Convert Markdown or use HTML directly, upload local images and the cover, and create a draft (not a public post).`,
 		Example: `  thinkthinking draft article.md --title "Field notes" --author Alex --cover cover.jpg`,

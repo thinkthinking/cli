@@ -14,10 +14,39 @@ import (
 type textWriter struct {
 	out, diagnostic io.Writer
 	command         string
+	style, errors   palette
 }
 
 func NewTextWriter(out, diagnostic io.Writer, command string) OutputWriter {
-	return &textWriter{out, diagnostic, command}
+	return &textWriter{out: out, diagnostic: diagnostic, command: command}
+}
+
+// NewTerminalWriter is opt-in: a captured workspace result must always be
+// plain, and a terminal stdout does not imply that stderr is a terminal too.
+func NewTerminalWriter(out, diagnostic io.Writer, command string, diagnosticTTY bool) OutputWriter {
+	return &textWriter{out: out, diagnostic: diagnostic, command: command, style: true, errors: palette(diagnosticTTY)}
+}
+
+type palette bool
+
+const (
+	mint  = "68;211;180"
+	iris  = "145;148;235"
+	gray  = "131;147;169"
+	coral = "234;130;117"
+)
+
+func (p palette) paint(rgb, s string) string {
+	if !p || s == "" {
+		return s
+	}
+	return "\x1b[38;2;" + rgb + "m" + s + "\x1b[0m"
+}
+
+// Progress writes a permanent, single-line milestone, not a spinner or a
+// cursor update. The caller opts in only on an interactive diagnostic stream.
+func Progress(w io.Writer, color bool, label, text string) {
+	fmt.Fprintln(w, palette(color).paint(iris, Printable(label)), Printable(text))
 }
 
 // Printable prevents terminal control sequences in filenames, metadata or remote errors.
@@ -35,8 +64,8 @@ func (w *textWriter) Error(e *AppError) error {
 		e = New(CodeInternalError, "unknown error")
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Error [%s]: %s\n", Printable(e.Code), Printable(e.Message))
-	fields(&b, e.Details, "  ")
+	fmt.Fprintf(&b, "%s %s\n", w.errors.paint(coral, "Error ["+Printable(e.Code)+"]:"), Printable(e.Message))
+	w.errors.fields(&b, e.Details, "  ")
 	_, err := io.WriteString(w.diagnostic, b.String())
 	return err
 }
@@ -53,70 +82,152 @@ func (w *textWriter) Success(value any) error {
 		return err
 	}
 	var b strings.Builder
+	p := w.style
+	success := func(title string) { fmt.Fprintln(&b, p.paint(mint, "✓ "+title)) }
 	switch w.command {
 	case "version":
+		p = false
 		fmt.Fprintf(&b, "%s %s\n", Printable(fmt.Sprint(m["name"])), Printable(fmt.Sprint(m["version"])))
 		delete(m, "name")
 		delete(m, "version")
 	case "convert":
-		b.WriteString("Converted Markdown\n")
+		success("Converted Markdown")
 		_, inline := m["html"]
 		delete(m, "html")
 		delete(m, "html_path")
 		if inline && m["preview_path"] == nil && m["copied"] == nil {
-			b.WriteString("  Use -o <file> to save HTML, --preview to open it, or --json for data.html.\n")
+			m["hint"] = "Use -o <file> to save HTML, --preview to open it, or --json for data.html."
 		}
-	case "draft", "post":
-		b.WriteString("Draft created in WeChat\n")
+	case "draft":
+		success("Draft created in WeChat")
 		delete(m, "created")
 	case "get":
-		fmt.Fprintf(&b, "%s: ", Printable(fmt.Sprint(m["key"])))
-		renderValue(&b, m["value"], "  ")
+		fmt.Fprintf(&b, "%s: ", p.paint(iris, Printable(fmt.Sprint(m["key"]))))
+		p.renderValue(&b, m["value"], "  ")
 		m = nil
+	case "path":
+		fmt.Fprintln(&b, p.paint(iris, "Configuration paths"))
 	case "set":
-		b.WriteString("Configuration updated\n")
+		success("Configuration updated")
 		delete(m, "updated")
 	case "list":
-		b.WriteString("Configuration\n")
+		fmt.Fprintln(&b, p.paint(iris, "Configuration"))
 	case "init":
 		if m["created"] == true {
-			b.WriteString("Configuration created\n")
+			success("Configuration created")
 		} else {
-			b.WriteString("Configuration already exists\n")
+			fmt.Fprintln(&b, p.paint(coral, "Configuration already exists"))
 		}
 		delete(m, "created_files")
 		delete(m, "created")
 	case "switch", "refresh":
-		b.WriteString("Codex operation complete\n")
+		success("Codex operation complete")
 	case "dsh":
-		b.WriteString("DeepSeek Harness operation complete\n")
+		success("DeepSeek Harness operation complete")
+	case "skills":
+		if groups, ok := m["groups"].([]any); ok {
+			p.skillsList(&b, groups, m["origin"])
+			m = nil
+		} else {
+			names, _ := m["installed"].([]any)
+			success(fmt.Sprintf("Skills installed · %d", len(names)))
+		}
 	}
-	fields(&b, m, "  ")
+	p.fields(&b, m, "  ")
 	_, err = io.WriteString(w.out, b.String())
 	return err
 }
-func fields(b *strings.Builder, m map[string]any, indent string) {
+
+// Keep catalog order and show the install name, source and bundle marker on
+// one line. The full source URL remains available in the JSON envelope.
+func (p palette) skillsList(b *strings.Builder, groups []any, origin any) {
+	count, width := 0, 0
+	for _, raw := range groups {
+		group, _ := raw.(map[string]any)
+		entries, _ := group["skills"].([]any)
+		count += len(entries)
+		for _, row := range entries {
+			e, _ := row.(map[string]any)
+			name, _ := e["name"].(string)
+			width = max(width, min(len(name), 28))
+		}
+	}
+	fmt.Fprintf(b, "%s  %s\n", p.paint(mint, "Skills"), p.paint(gray, fmt.Sprintf("%d · %s", count, Printable(fmt.Sprint(origin)))))
+	for _, raw := range groups {
+		group, _ := raw.(map[string]any)
+		entries, _ := group["skills"].([]any)
+		fmt.Fprintln(b, "  "+p.paint(iris, Printable(fmt.Sprint(group["name"]))))
+		for _, row := range entries {
+			e, _ := row.(map[string]any)
+			name := Printable(fmt.Sprint(e["name"]))
+			source := strings.TrimPrefix(Printable(fmt.Sprint(e["source"])), "https://github.com/")
+			fmt.Fprintf(b, "    %-*s  %s", width, name, p.paint(gray, source))
+			if e["bundle"] == true {
+				b.WriteString(p.paint(mint, "  [bundle]"))
+			}
+			b.WriteByte('\n')
+		}
+	}
+}
+
+func (p palette) fields(b *strings.Builder, m map[string]any, indent string) {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	// Put the outcome before metadata and actionable hints at the end.
+	priority := func(k string) int {
+		switch k {
+		case "title", "provider", "key", "path", "selectable", "output_file":
+			return 0
+		case "warnings", "note", "hint", "failed":
+			return 2
+		}
+		return 1
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := priority(keys[i]), priority(keys[j])
+		return a < b || (a == b && keys[i] < keys[j])
+	})
 	for _, k := range keys {
-		if k == "warnings" && m[k] == nil {
+		if k == "warnings" {
+			warnings, _ := m[k].([]any)
+			for _, warning := range warnings {
+				fmt.Fprintln(b, indent+p.paint(coral, "! Warning:"), Printable(fmt.Sprint(warning)))
+			}
 			continue
 		}
 		label := strings.ReplaceAll(Printable(k), "_", " ")
-		fmt.Fprintf(b, "%s%s: ", indent, label)
-		renderValue(b, m[k], indent+"  ")
+		color := gray
+		switch k {
+		case "failed", "duplicates_skipped", "note":
+			color = coral
+		case "title", "output", "preview_path", "media_id", "provider", "model_count", "selectable", "config_file", "output_file", "path", "key", "hint", "installed":
+			color = iris
+		}
+		if _, nested := m[k].(map[string]any); nested {
+			color = iris
+		}
+		fmt.Fprintf(b, "%s%s ", indent, p.paint(color, label+":"))
+		p.renderValue(b, m[k], indent+"  ")
 	}
 }
-func renderValue(b *strings.Builder, v any, indent string) {
+func (p palette) renderValue(b *strings.Builder, v any, indent string) {
 	switch x := v.(type) {
 	case nil:
 		b.WriteString("—\n")
 	case map[string]any:
 		b.WriteByte('\n')
-		fields(b, x, indent)
+		p.fields(b, x, indent)
+	case []string: // AppError.Details is not JSON-decoded.
+		if len(x) == 0 {
+			b.WriteString("none\n")
+			return
+		}
+		b.WriteByte('\n')
+		for _, s := range x {
+			fmt.Fprintln(b, indent+"• "+Printable(s))
+		}
 	case []any:
 		if len(x) == 0 {
 			b.WriteString("none\n")
@@ -125,7 +236,7 @@ func renderValue(b *strings.Builder, v any, indent string) {
 		b.WriteByte('\n')
 		for _, a := range x {
 			b.WriteString(indent + "• ")
-			renderValue(b, a, indent+"  ")
+			p.renderValue(b, a, indent+"  ")
 		}
 	default:
 		fmt.Fprintln(b, Printable(fmt.Sprint(v)))

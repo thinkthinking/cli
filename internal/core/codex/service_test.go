@@ -145,6 +145,56 @@ func TestSwitchAndRefresh(t *testing.T) {
 	}
 }
 
+func TestDesktopWithoutCLI(t *testing.T) {
+	home, s := fixture(t)
+	t.Setenv("CODEX_BIN", "")
+	t.Setenv("PATH", t.TempDir())
+	s.models = debugModels
+	config := filepath.Join(home, "config.toml")
+	writeFixture(t, config, "")
+	res, err := s.Auth(t.Context(), "zenmux", AuthOptions{})
+	if err != nil || !res.Changed || res.Catalog.Entries != 2 || res.Catalog.Selectable != 2 {
+		t.Fatalf("Desktop switch: %+v %v", res, err)
+	}
+	var cat catalog
+	if err := json.Unmarshal([]byte(readFixture(t, catalogIn(home))), &cat); err != nil {
+		t.Fatal(err)
+	}
+	if len(cat.Models) != 2 || cat.Models[0].Slug != "openai/test" || cat.Models[1].Slug != "other/test" {
+		t.Fatalf("expected canonical Responses IDs: %+v", cat.Models)
+	}
+	before := readFixture(t, config)
+	if _, err := s.Refresh(t.Context(), ""); err != nil || before != readFixture(t, config) {
+		t.Fatalf("Desktop refresh: %v", err)
+	}
+}
+
+func TestMissingConfigStopsBeforeSideEffects(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", "")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	// Nil callbacks would panic if any of these tried to run Codex or download.
+	s := &Service{}
+	_, switchErr := s.Auth(t.Context(), "zenmux", AuthOptions{})
+	_, restoreErr := s.Auth(t.Context(), "openai", AuthOptions{})
+	_, refreshErr := s.Refresh(t.Context(), filepath.Join(home, "custom.json"))
+	for _, err := range []error{switchErr, restoreErr, refreshErr} {
+		if err == nil || !strings.Contains(err.Error(), filepath.Join(home, ".codex", "config.toml")) || !strings.Contains(err.Error(), "install and start Codex Desktop or Codex CLI") {
+			t.Errorf("expected Codex setup instructions: %v", err)
+		}
+	}
+	absent(t, filepath.Join(home, ".codex"))
+	absent(t, filepath.Join(home, "custom.json"))
+	t.Setenv("CODEX_HOME", home)
+	if err := os.Mkdir(filepath.Join(home, "config.toml"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Refresh(t.Context(), ""); err == nil || !strings.Contains(err.Error(), "regular") {
+		t.Fatalf("accepted directory as configuration: %v", err)
+	}
+}
+
 func TestFailuresPreserveState(t *testing.T) {
 	home, s := fixture(t)
 	config := filepath.Join(home, "config.toml")
@@ -231,6 +281,7 @@ func TestConfigEditing(t *testing.T) {
 func TestAccountLockAfterRefreshAndRollback(t *testing.T) {
 	home, s := fixture(t)
 	config := filepath.Join(home, "config.toml")
+	writeFixture(t, config, "# original\n")
 	if err := os.Mkdir(config+".lock", 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +289,9 @@ func TestAccountLockAfterRefreshAndRollback(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "catalog refreshed") {
 		t.Fatalf("missing partial completion report: %v", err)
 	}
-	absent(t, config)
+	if readFixture(t, config) != "# original\n" {
+		t.Fatal("modified locked config")
+	}
 	_ = readFixture(t, catalogIn(home))
 	// Simulate an external edit of the second target between staging and rename.
 	auth := filepath.Join(home, "auth.json")

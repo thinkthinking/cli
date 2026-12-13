@@ -30,9 +30,6 @@ func (b *limitedOutput) Write(data []byte) (int, error) {
 func debugModels(ctx context.Context, args ...string) ([]byte, error) {
 	bin := os.Getenv("CODEX_BIN")
 	if bin == "" {
-		bin = os.Getenv("DINGTALK_CODEX_BIN")
-	}
-	if bin == "" {
 		bin = "codex"
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -57,13 +54,32 @@ type CatalogResult struct {
 	RefreshedAt time.Time `json:"refreshed_at"`
 }
 
+// Desktop-only installations can use ZenMux's canonical model IDs. Only a
+// missing executable is optional; errors from an installed CLI still matter.
+func (s *Service) bundledModels(ctx context.Context) ([]nativeModel, error) {
+	data, err := s.models(ctx, "--bundled")
+	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var bundled struct {
+		Models []nativeModel `json:"models"`
+	}
+	if json.Unmarshal(data, &bundled) != nil || len(bundled.Models) == 0 {
+		return nil, errors.New("invalid or empty built-in Codex catalog")
+	}
+	return bundled.Models, nil
+}
+
 func (s *Service) refresh(ctx context.Context, path string) (*CatalogResult, error) {
 	unlock, err := configfile.Lock(path)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
-	bundled, err := s.models(ctx, "--bundled")
+	bundled, err := s.bundledModels(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -93,27 +109,10 @@ func (s *Service) refresh(ctx context.Context, path string) (*CatalogResult, err
 		return nil, err
 	}
 	defer os.Remove(staged)
-	quoted, _ := json.Marshal(staged)
-	checked, err := s.models(ctx, "-c", "model_catalog_json="+string(quoted))
-	if err != nil {
-		return nil, err
-	}
-	var loaded struct {
-		Models []nativeModel `json:"models"`
-	}
-	var got, want []string
-	if json.Unmarshal(checked, &loaded) == nil {
-		for _, m := range loaded.Models {
-			got = append(got, m.Slug)
+	if len(bundled) > 0 {
+		if err := s.validateCatalog(ctx, staged, catalog); err != nil {
+			return nil, err
 		}
-	}
-	for _, m := range catalog.Models {
-		want = append(want, m.Slug)
-	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		return nil, errors.New("Codex loaded a different catalog; the existing catalog was preserved")
 	}
 	res := &CatalogResult{Counts: counts, OutputFile: path, RefreshedAt: time.Now().UTC()}
 	if err := ctx.Err(); err != nil {
@@ -136,4 +135,30 @@ func (s *Service) refresh(ctx context.Context, path string) (*CatalogResult, err
 		return nil, fmt.Errorf("source snapshot updated, but writing the model catalog failed: %w", err)
 	}
 	return res, nil
+}
+
+func (s *Service) validateCatalog(ctx context.Context, staged string, catalog catalog) error {
+	quoted, _ := json.Marshal(staged)
+	checked, err := s.models(ctx, "-c", "model_catalog_json="+string(quoted))
+	if err != nil {
+		return err
+	}
+	var loaded struct {
+		Models []nativeModel `json:"models"`
+	}
+	var got, want []string
+	if json.Unmarshal(checked, &loaded) == nil {
+		for _, m := range loaded.Models {
+			got = append(got, m.Slug)
+		}
+	}
+	for _, m := range catalog.Models {
+		want = append(want, m.Slug)
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		return errors.New("Codex loaded a different catalog; the existing catalog was preserved")
+	}
+	return nil
 }

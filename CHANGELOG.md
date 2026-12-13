@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 · 2026-12-13
+
+- Codex switch and refresh now require an existing `config.toml` and work with Desktop alone. The CLI is optional for catalog matching and validation.
+- Find publishing settings under WeChat instead of a separate home menu. The workspace features an animated `thinkthinking` wordmark, selection dots, and contextual status cues.
+- Direct terminal commands highlight results, warnings and errors while keeping JSON output free of colors and progress messages.
+- Select skills from a live GitHub catalog, inspect bundles, and install into a project or globally with `skills`.
+- **Breaking:** Use `convert <file>` / `convert -`, `draft <file>`, and `codex` / `dsh` with `switch <provider>` or `refresh`. Removed compatibility commands, aliases and legacy input flags.
+
 ## 0.3.0 · 2026-12-13
 
 - Configure ZenMux for DeepSeek Harness with `dsh switch zenmux` or refresh its model list with `dsh refresh`.

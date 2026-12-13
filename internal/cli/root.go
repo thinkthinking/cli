@@ -30,27 +30,34 @@ func (o *options) machine(out io.Writer) bool {
 func (o *options) interactive(cmd *cobra.Command) bool {
 	return os.Getenv("TERM") != "dumb" && !o.machine(cmd.OutOrStdout()) && terminal(cmd.InOrStdin()) && terminal(cmd.OutOrStdout()) && terminal(cmd.ErrOrStderr())
 }
+func (o *options) color() bool {
+	return !o.noColor && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+}
 func (o *options) writer(out, diag io.Writer, command string) output.OutputWriter {
 	if o.machine(out) {
 		return output.NewJSONWriter(out, o.pretty)
+	}
+	if command != "version" && o.color() && terminal(out) {
+		return output.NewTerminalWriter(out, diag, command, terminal(diag))
 	}
 	return output.NewTextWriter(out, diag, command)
 }
 func NewRootCmd() *cobra.Command { return newRoot(&options{}) }
 func newRoot(o *options) *cobra.Command {
-	root := &cobra.Command{Use: "thinkthinking", Short: "Local tools for WeChat, Codex and DeepSeek Harness", Long: `Convert articles, create WeChat drafts, and manage providers for Codex and DeepSeek Harness.
+	root := &cobra.Command{Use: "thinkthinking", Short: "WeChat, providers and agent skills", Long: `Convert articles, create WeChat drafts, install agent skills, and manage providers for Codex and DeepSeek Harness.
 
 Run without arguments in a terminal for the interactive workspace.
 Direct commands print readable results. Pipe stdout or pass --json for automation.`, Example: `  thinkthinking
   thinkthinking convert article.md --preview
   thinkthinking codex switch openai
   thinkthinking dsh switch zenmux
+  thinkthinking skills
   thinkthinking --json config list`, SilenceErrors: true, SilenceUsage: true, Args: cobra.NoArgs,
 		PersistentPreRun: func(cmd *cobra.Command, args []string) {
 			c := app.New(app.Options{ConfigPath: o.config, Pretty: o.pretty, Quiet: o.quiet, Verbose: o.verbose, Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr()})
 			name := cmd.Name()
-			if cmd.HasParent() && cmd.Parent().Name() == "dsh" {
-				name = "dsh"
+			if cmd.HasParent() && (cmd.Parent().Name() == "dsh" || cmd.Parent().Name() == "skills") {
+				name = cmd.Parent().Name()
 			}
 			if o.version {
 				name = "version"
@@ -79,19 +86,17 @@ Direct commands print readable results. Pipe stdout or pass --json for automatio
 	f.BoolVar(&o.pretty, "pretty", false, "Return indented JSON (implies --json)")
 	f.StringVar(&o.config, "config", "", "Use this configuration file")
 	f.BoolVar(&o.quiet, "quiet", false, "Suppress nonessential diagnostics")
-	f.BoolVar(&o.noColor, "no-color", false, "Disable color in the workspace")
+	f.BoolVar(&o.noColor, "no-color", false, "Disable color in terminal output and the workspace")
 	f.BoolVar(&o.verbose, "verbose", false, "Enable debug logging")
 	f.StringVar(&o.trace, "trace-id", "", "Caller trace ID (reserved)")
 	root.MarkFlagsMutuallyExclusive("text", "json")
 	root.MarkFlagsMutuallyExclusive("text", "pretty")
 	root.Flags().BoolVarP(&o.version, "version", "v", false, "Show build information")
-	directDraft := newWeChatPostCmd()
-	directDraft.Use = "draft <file>"
-	root.AddCommand(newInitCmd(), newConfigCmd(o), newWeChatCmd(o), newCodexCmd(o), newDSHCmd(o), newWeChatConvertCmd(), directDraft, &cobra.Command{Use: "tui", Short: "Open the interactive workspace", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "home", nil) }})
+	root.AddCommand(newInitCmd(), newConfigCmd(o), newWeChatCmd(o), newCodexCmd(o), newDSHCmd(o), newSkillsCmd(o), newConvertCmd(), newDraftCmd(), &cobra.Command{Use: "tui", Short: "Open the interactive workspace", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "home", nil) }})
 	root.AddGroup(&cobra.Group{ID: "work", Title: "Workflows:"}, &cobra.Group{ID: "manage", Title: "Configuration and tools:"})
 	for _, cmd := range root.Commands() {
 		switch cmd.Name() {
-		case "tui", "convert", "draft", "codex", "dsh":
+		case "tui", "wechat", "convert", "draft", "codex", "dsh", "skills":
 			cmd.GroupID = "work"
 		default:
 			cmd.GroupID = "manage"
@@ -124,6 +129,8 @@ func execute(args []string, in io.Reader, out, diag io.Writer) int {
 				o.pretty = on
 			case "--text":
 				o.text = on
+			case "--no-color":
+				o.noColor = on
 			}
 		}
 		_ = o.writer(out, diag, "").Error(output.Wrap(err, output.CodeInvalidInput))

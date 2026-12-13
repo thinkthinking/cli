@@ -1,7 +1,7 @@
 {
   "name": "@thinkthinking/cli",
-  "version": "0.3.0",
-  "description": "A terminal workspace and scriptable CLI for WeChat publishing, Codex and DeepSeek Harness. Human-readable results in a terminal; stable JSON for automation.",
+  "version": "0.4.0",
+  "description": "A terminal workspace and scriptable CLI for agent skills, WeChat publishing, Codex and DeepSeek Harness. Human-readable results in a terminal; stable JSON for automation.",
   "bin": {
     "thinkthinking": "bin/thinkthinking.js"
   },
@@ -14,11 +14,11 @@
     "node": ">=16"
   },
   "optionalDependencies": {
-    "@thinkthinking/cli-darwin-x64": "0.3.0",
-    "@thinkthinking/cli-darwin-arm64": "0.3.0",
-    "@thinkthinking/cli-linux-x64": "0.3.0",
-    "@thinkthinking/cli-linux-arm64": "0.3.0",
-    "@thinkthinking/cli-win32-x64": "0.3.0"
+    "@thinkthinking/cli-darwin-x64": "0.4.0",
+    "@thinkthinking/cli-darwin-arm64": "0.4.0",
+    "@thinkthinking/cli-linux-x64": "0.4.0",
+    "@thinkthinking/cli-linux-arm64": "0.4.0",
+    "@thinkthinking/cli-win32-x64": "0.4.0"
   },
   "keywords": [
     "wechat",

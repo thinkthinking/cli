@@ -1,4 +1,4 @@
-"""POSIX PTY smoke test. Pass the binary path; the real home is never used."""
+"""POSIX PTY smoke test. Run the supplied binary with a private HOME, cwd and PATH."""
 import fcntl
 import json
 import os
@@ -16,7 +16,8 @@ import time
 def session(binary, env, args, steps):
     master, slave = os.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 28, 90, 0, 0))
-    p = subprocess.Popen([binary, *args], stdin=slave, stdout=slave, stderr=slave, env=env)
+    p = subprocess.Popen([binary, *args], stdin=slave, stdout=slave, stderr=slave,
+                         cwd=env['PWD'], env=env)
     os.close(slave)
     output = bytearray()
     try:
@@ -43,11 +44,63 @@ def session(binary, env, args, steps):
         os.close(master)
 
 
+def test_skills(binary, env):
+    home, project = Path(env['HOME']), Path(env['PWD'])
+    catalog = home / 'catalog.json'
+    catalog.write_text(json.dumps({'groups': [{'name': 'PTY fixtures', 'skills': [
+        {'name': 'alpha', 'source': 'fixtures/alpha'},
+        {'name': 'beta', 'source': 'fixtures/beta'},
+    ]}]}))
+    env = dict(env, THINKTHINKING_SKILLS_CATALOG=str(catalog))
+    npx = Path(env['PATH']) / 'npx'
+    npx.write_text('''#!/bin/sh
+set -eu
+echo "$*" >> "$HOME/npx.log"
+base=$PWD
+while [ "$1" != --skill ]; do
+    if [ "$1" = --global ]; then base=$HOME; fi
+    shift
+done
+shift
+for name do
+    case "$name" in alpha|beta) ;; *) exit 1 ;; esac
+    dest="$base/.agents/skills/$name"
+    /bin/mkdir -p "$dest"
+    echo "$name" > "$dest/SKILL.md"
+done
+''')
+    npx.chmod(0o700)
+
+    # Bubble Tea may redraw just a digit on a toggle. Send synchronous keys
+    # together, waiting only for validation or the next screen, never a glyph.
+    picker = [(None, b'2/2 selected'), (b'a\r', b'at least one skill')]
+    current = picker + [(b'a\r', b'Choose installation scope'), (b'\r', b'enter install')]
+    globally = picker + [(b' \r', b'Choose installation scope'), (b'j\r', b'enter install')]
+    quit_menu = (b'q', b'\x1b[?1049l')
+    for review in (current, globally):
+        session(binary, env, ['skills'], [*review, quit_menu])
+        assert not (home / 'npx.log').exists(), 'ran npx before confirmation'
+        assert not (home / '.agents').exists() and not (project / '.agents').exists()
+
+    session(binary, env, ['skills'], [*current, (b'\r', b'Installed 2 of 2'), quit_menu])
+    for name in ('alpha', 'beta'):
+        assert (project / '.agents/skills' / name / 'SKILL.md').read_text().strip() == name
+    assert not (home / '.agents').exists()
+    session(binary, env, ['skills'], [*globally, (b'\r', b'Installed 1 of 1'), quit_menu])
+    assert (home / '.agents/skills/alpha/SKILL.md').read_text().strip() == 'alpha'
+    assert not (home / '.agents/skills/beta').exists()
+    assert len((home / 'npx.log').read_text().splitlines()) == 3
+
+
 def main():
     binary = str(Path(sys.argv[1]).resolve())
-    with tempfile.TemporaryDirectory() as home:
-        env = dict(os.environ, HOME=home, CODEX_HOME=home, NO_COLOR='1', TERM='xterm-256color')
-        env.pop('CI', None)
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+        root = Path(tmp).resolve()
+        home, project, tools = root / 'home', root / ('project with spaces ' + 'x' * 75), root / 'bin'
+        for directory in (home, project, tools):
+            directory.mkdir()
+        env = dict(HOME=str(home), CODEX_HOME=str(home), PWD=str(project), PATH=str(tools),
+                   TMPDIR=tmp, NO_COLOR='1', TERM='xterm-256color')
         plain = session(binary, env, ['--version'], [(None, b'commit:')])
         assert b'"ok"' not in plain and b'\x1b' not in plain
         data = session(binary, env, ['--json', '--version'], [(None, b'\n')])
@@ -56,9 +109,15 @@ def main():
         session(binary, env, [], [(None, b'Start here'), (b'\x1b[B', b'Switch provider'),
             (b'\x1b[A', b'Convert articles'), (b'\x1b[A', b'version and commit'),
             (b'\r', b'commit:'), (b'\r', b'Choose a tool'), (b'q', b'\x1b[?1049l')])
+        session(binary, env, ['wechat'], [(None, b'Set default theme'),
+            (b'\x1b[A', b'Create a user config'), (b'q', b'\x1b[?1049l')])
+        session(binary, env, ['codex', 'switch'], [(None, b'Switch provider'),
+            (b'\r', b'Codex Desktop'), (b'q', b'\x1b[?1049l')])
+        assert not Path(home, 'config.toml').exists()
         # Selecting a provider applies it immediately in the isolated profile.
+        Path(home, 'config.toml').write_text('')
         Path(home, 'auth.json.bck').write_text('{"token":"fixture-secret"}')
-        trace = session(binary, env, ['codex', 'auth'], [(None, b'Switch provider'),
+        trace = session(binary, env, ['codex', 'switch'], [(None, b'Switch provider'),
             (b'\r', b'Codex operation complete'), (b'q', b'\x1b[?1049l')])
         assert b'fixture-secret' not in trace and Path(home, 'auth.json').exists()
         # A missing ZenMux provider fails before any network request.
@@ -66,6 +125,7 @@ def main():
             (b'\x1b[B', b'Replace the model list'), (b'\r', b'ZenMux is not configured'),
             (b'q', b'\x1b[?1049l')])
         assert not Path(home, '.dsh').exists()
+        test_skills(binary, env)
     print('Terminal smoke tests passed.')
 
 

@@ -7,10 +7,15 @@
 [![release](https://img.shields.io/github/v/release/thinkthinking/cli)](https://github.com/thinkthinking/cli/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-`thinkthinking` 是一个 Go 编写的单文件二进制 CLI，提供微信公众号、Codex 和 DeepSeek Harness 管理工具：
+![thinkthinking 终端工作台：多选技能、选择项目或全局目录、核对来源并查看安装进度](assets/thinkthinking-tui.gif)
+
+运行 `thinkthinking` 打开工作台，或用 `thinkthinking skills` 直接进入[技能选择页](#安装-skills)。动图由新版 TUI 实际渲染帧制作，安装路径和结果为演示示例。
+
+`thinkthinking` 是一个 Go 编写的单文件二进制 CLI，提供技能安装、微信公众号、Codex 和 DeepSeek Harness 管理工具：
 
 - **`codex`** — 交互式或直接切换 OpenAI / ZenMux，或仅刷新 Codex 的 ZenMux 模型列表。
 - **`dsh`** — 为 DeepSeek Harness 配置 ZenMux 的 Anthropic Messages 接口，或只刷新模型列表。
+- **`skills`** — 从 GitHub 获取最新技能清单，批量安装到当前项目或全局目录。
 - **`convert`** — Markdown → 微信公众号兼容 HTML（CJK 自动空格、列表转 section、外链转脚注、暗黑模式、`:::` 容器块、120 字节摘要等修复一应俱全）。
 - **`draft`** — 一步发布草稿：自动转换 → 上传正文本地图片并回填 URL → 上传封面 → 写入草稿箱。
 
@@ -68,9 +73,9 @@ curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/in
 | 已知要做什么 | 直接运行 `thinkthinking convert article.md` 等命令，显示摘要、路径和可操作的错误，而不是一屏 JSON。 |
 | 脚本和 Agent | stdout 进入管道时自动输出 JSON；PTY 中用 `--json` 固定格式，`--pretty` 输出缩进 JSON。`--text` 可强制在管道中输出文本。 |
 
-工作台可转换 Markdown、预览或保存 HTML、创建微信草稿、管理 Codex 和 DeepSeek Harness 供应商、查看配置和设置主题。选择供应商或刷新模型后按 Enter 立即执行。创建草稿前仍会展示摘要，默认选项是返回编辑。结果页可上下滚动，Enter 回到入口。非交互场景不会弹出菜单。
+工作台首页显示完整的 `thinkthinking` 渐变字标，光影划过时即可操作；小窗口使用单行全名。进入 **WeChat publishing**（或直接运行 `thinkthinking wechat`）即可转换 Markdown、预览或保存 HTML、创建草稿、设置默认主题、查看配置与路径或初始化配置。Codex 和 DeepSeek Harness 的设置分别在各自的菜单里。
 
-旧命令 `wechat convert`、`wechat post`、`codex auth` 和 `codex refresh-models zenmux` 仍然可用。
+选择供应商或刷新模型后按 Enter 立即执行。创建草稿前仍会展示摘要，默认选项是返回编辑。结果页可上下滚动，Enter 回到入口。非交互场景不会弹出菜单。
 
 ## 快速开始
 
@@ -108,7 +113,8 @@ thinkthinking draft article.md \
 | `thinkthinking config get <key>` | 读取配置项 |
 | `thinkthinking config set <key> <value>` | 设置配置项 |
 | `thinkthinking config list` | 输出完整配置（敏感字段脱敏） |
-| `thinkthinking convert <file>` | Markdown → 微信公众号 HTML |
+| `thinkthinking wechat` | 打开微信公众号工作台 |
+| `thinkthinking convert <file>` | Markdown → 微信公众号 HTML；使用 `-` 从标准输入读取 |
 | `thinkthinking draft <file>` | 发布微信公众号草稿 |
 | `thinkthinking codex` | 在终端逐级选择操作、供应商 |
 | `thinkthinking codex switch zenmux\|openai` | 切换 Codex 的供应商配置，不执行登录 |
@@ -116,23 +122,46 @@ thinkthinking draft article.md \
 | `thinkthinking dsh` | 打开 DeepSeek Harness 工作台 |
 | `thinkthinking dsh switch zenmux` | 配置 ZenMux 并同步模型，不切换默认模型 |
 | `thinkthinking dsh refresh` | 仅更新已有 ZenMux 供应商的模型列表 |
+| `thinkthinking skills` | 交互式多选技能并确认安装范围 |
+| `thinkthinking skills list` | 读取当前技能清单，不执行安装 |
+| `thinkthinking skills install --scope project\|global <名称...>` | 指定名称直接安装，全部安装用 `--all` 代替名称 |
 
 全局 flags：`--text` `--json` `--config` `--pretty` `--quiet` `--no-color` `--trace-id` `--verbose`。
 
 > 提示：Agent 可对任意命令加 `-h` 查看完整用法与示例，例如 `thinkthinking wechat -h`、`thinkthinking draft -h`。
 
+### 安装 Skills
+
+进入 **Install skills** 或运行 `thinkthinking skills`。清单按 thinkthinking、zenmux、UI Design 分组，默认全选。绿色实心圆 ● 表示选中，空心圆 ○ 表示未选中。↑/↓ 移动，**空格**切换单项，**a** 全选或清空，**r** 重新加载，**Enter** 继续。
+
+1. 选择 **Current project**（当前工作目录下的 `.agents/skills/`）或 **Global**（`~/.agents/skills/`）。
+2. 核对绝对路径、技能来源和整包展开后的数量，按 Tab 查看整包明细，确认后按 Enter 安装。Esc 返回；安装中按 Esc 停止，已完成的安装会保留。
+3. 只有安装功能需要 Node.js ≥22.20、npm/npx 和 Git。使用 `skills@1.10.1` 的 `--agent universal --copy`，不会自动分发给所有 Agent。只安装你信任的来源，同名技能可能被替换。
+
+脚本可直接指定范围和名称，跳过交互确认：
+
+```bash
+thinkthinking skills list
+thinkthinking skills install --scope project vibe-writing frontend-design
+thinkthinking skills install --scope global zenmux-context
+```
+
+**维护清单无需发版**：修改 [catalog.json](internal/core/skills/catalog.json) 并推送到 `master`。每次打开模块都会请求 GitHub 最新版本；GitHub 不可用时会标明正在使用内置快照。可用 `THINKTHINKING_SKILLS_CATALOG` 指定本地 JSON 或 HTTPS 地址进行测试。
+
+清单中的 `name` 是唯一技能名，`source` 是 GitHub `owner/repo` 或 HTTPS 地址。提供 `/.well-known/agent-skills/index.json` 的站点可用 `"bundle": true` 声明整包。一个整包可能包含数十个技能；同名时以单独列出的来源为准，取消勾选的独立技能也不会从整包里装回来。
+
 ### 管理 Codex
 
 ```bash
-thinkthinking codex                              # 交互：先选操作，再选供应商；q 取消
-thinkthinking codex switch zenmux                   # 验证成功后才切换
-thinkthinking codex refresh         # 只刷新；不会切换供应商或恢复认证
-thinkthinking codex switch openai                   # 从 auth.json.bck 恢复，不联网
+thinkthinking codex                       # 交互选择操作；q 退出
+thinkthinking codex switch zenmux         # 验证成功后才切换
+thinkthinking codex refresh               # 只刷新；不会切换供应商或恢复认证
+thinkthinking codex switch openai         # 从 auth.json.bck 恢复，不联网
 thinkthinking codex switch openai --auth-file /private/path/openai.json
 ```
 
-- **作用域**：默认使用 `~/.codex`。设置 `CODEX_HOME` 可隔离整套配置，随后启动 Codex 时使用同一目录。全局 `thinkthinking --config` 仍指工具箱的 YAML，不是 Codex 的 TOML。切换前退出使用这套配置的 Codex，完成后重新启动；不会重启机器人或已有会话。
-- **ZenMux**：需要可访问 ZenMux 公开模型列表的网络，以及支持 `codex debug models` 和 `model_catalog_json` 的本机 Codex CLI（可用 `CODEX_BIN` 指定）。按文本输入/输出、Responses 协议、工具能力筛选并让本机 Codex 试加载；失败不覆盖旧目录或切换账户。即使已是 ZenMux，`switch zenmux` 也会刷新。实际调用模型时请在启动 Codex 的环境中设置 `ZENMUX_API_KEY`；CLI 不读取 `.env`、不写入 Key，也不执行登录。见 [ZenMux 的 Codex 接入指南](https://docs.zenmux.ai/zh/best-practices/codex)。
+- **安装检测**：支持 Codex Desktop 或 CLI。切换和刷新前会检查 `~/.codex/config.toml`（设置了 `CODEX_HOME` 时检查该目录下的 `config.toml`）。缺少文件时，请先安装并启动 Codex，或检查目录设置；工具不会自动创建该文件。全局 `thinkthinking --config` 指工具箱的 YAML，不是 Codex 的 TOML。切换前请退出 Codex，完成后重新启动。
+- **ZenMux**：需要联网获取公开模型列表。按文本输入/输出、Responses 协议和工具能力筛选。只装 Desktop 时使用 ZenMux 原始模型 ID；如果有本机 Codex CLI（可用 `CODEX_BIN` 指定），还会通过 `codex debug models` 匹配内置模型并试加载，校验失败时保留旧目录。即使已是 ZenMux，`switch zenmux` 也会刷新。实际调用模型时请在启动 Codex 的环境中设置 `ZENMUX_API_KEY`；工具不读取 `.env`、不写入 Key，也不执行登录。见 [ZenMux 的 Codex 接入指南](https://docs.zenmux.ai/zh/best-practices/codex)。
 - **配置与权限**：默认仅写 `model_provider`、`model_catalog_json` 和 `[model_providers.zenmux]` 的接入字段，保留模型选择、沙箱、审批和其他设置。如果确实需要参考脚本完整的八项预设，可显式传 `switch zenmux --full-access-preset`。**这会设置 `approval_policy="never"` 和 `sandbox_mode="danger-full-access"`，切回 OpenAI 不会撤销。**
 - **OpenAI**：默认从 `CODEX_HOME/auth.json.bck` 恢复 `auth.json`，只移除 ZenMux 的顶层选择器；不会删除模型目录或 provider 段。请自行准备可信的 OpenAI 认证备份（或指定 `--auth-file`）；备份缺失或不是非空 JSON 对象时不会写入任何账户文件。若已有其他供应商处于选中状态，会拒绝覆盖。切换前后不应提交或分享认证文件及其备份。
 - **结果与备份**：默认目录为 `CODEX_HOME/model-catalogs/zenmux.json`，同目录保存 `.source.json` 来源快照；单独刷新可用 `--output <文件>` 改写目标，不会更新 Codex 配置引用。账户文件有变化才创建私有 `.bak.*` 备份并逐文件替换，失败时回滚；若目录已刷新而账户写入失败，错误会明确说明。非交互环境须写全命令；不会等待键盘输入。
@@ -145,19 +174,19 @@ thinkthinking dsh refresh                  # 只刷新已有模型列表
 thinkthinking dsh refresh --patch-file ./cordis.patch.yml
 ```
 
-- `switch zenmux`（别名 `auth zenmux`）在 `llm-pi-ai` 的 `config.providers.zenmux` 下设置 `displayName: ZenMux`、`api: anthropic-messages`、`baseURL: https://zenmux.ai/api/anthropic` 和 `apiKeyEnv: ZENMUX_API_KEY`。刷新无需密钥，调用模型时请确保 DSH 能获取 `ZENMUX_API_KEY`。
-- `refresh`（也可写 `refresh-models zenmux`）仅替换整个 `models` 列表，包括手工修改的模型项。按 [ZenMux 接口](https://zenmux.ai/api/anthropic/v1/models) 顺序同步 ID、名称、上下文、输出上限和 DSH 支持的 `text` / `image` 输入。缺失的上限使用 DSH 默认值。所有模型统一使用 `off: null`、`low: low`、`medium: medium`、`high: high`。
+- `switch zenmux` 在 `llm-pi-ai` 的 `config.providers.zenmux` 下设置 `displayName: ZenMux`、`api: anthropic-messages`、`baseURL: https://zenmux.ai/api/anthropic` 和 `apiKeyEnv: ZENMUX_API_KEY`。刷新无需密钥，调用模型时请确保 DSH 能获取 `ZENMUX_API_KEY`。
+- `refresh` 仅替换整个 `models` 列表，包括手工修改的模型项。按 [ZenMux 接口](https://zenmux.ai/api/anthropic/v1/models) 顺序同步 ID、名称、上下文、输出上限和 DSH 支持的 `text` / `image` 输入。缺失的上限使用 DSH 默认值。所有模型统一使用 `off: null`、`low: low`、`medium: medium`、`high: high`。
 - 两条命令默认编辑 `~/.dsh/profiles/desktop/cordis.patch.yml`，可用 `--patch-file` 指定其他文件。已有文件发生变化时先创建同目录的私有 `.bak.*` 备份。两条命令都不修改其他供应商或默认模型。
 
-### wechat convert
+### convert
 
-正文文件作为位置参数传入（也兼容 `--input` / `--stdin`）：
+正文文件作为位置参数传入，使用 `-` 从标准输入读取：
 
 ```bash
 thinkthinking convert article.md
 thinkthinking convert article.md --output dist/article.html
 thinkthinking convert article.md --theme midnight
-thinkthinking convert --stdin < article.md
+thinkthinking convert - < article.md
 ```
 
 内置主题：`default`、`minimal`、`midnight`、`newspaper`、`tech-modern`。
@@ -193,7 +222,7 @@ thinkthinking convert article.md --preview
 - `--preview` 成功后 JSON 含 `preview_path`（预览文件路径）与 `opened`（是否成功唤起浏览器）。
 - `--copy` / `--preview` / `--output` 可叠加使用。
 
-### wechat post
+### draft
 
 把一篇文章发布为草稿。正文文件作为位置参数传入，**按后缀自动判断类型**——`.md` / `.markdown` 自动转换，`.html` / `.htm` 直接当正文。`--title`、`--author`、`--cover` 三者必填。
 

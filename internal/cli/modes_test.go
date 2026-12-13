@@ -24,18 +24,18 @@ func TestOutputModes(t *testing.T) {
 	}{
 		{[]string{"--version"}, 0, true, "version"}, {[]string{"--text", "--version"}, 0, false, "thinkthinking "},
 		{[]string{"--text", "config", "list"}, 0, false, "Configuration"}, {[]string{"--json", "config", "list"}, 0, true, "wechat"},
-		{[]string{"convert", "-"}, 0, true, "html"}, {[]string{"--text", "convert", "-"}, 0, false, "Converted Markdown"}, {[]string{"wechat", "convert", "--stdin", "--pretty"}, 0, true, "html"},
-		{[]string{"draft", "file.md"}, 1, true, "required flag"}, {[]string{"wechat", "post", "file.md"}, 1, true, "required flag"},
+		{[]string{"convert", "-"}, 0, true, "html"}, {[]string{"--text", "convert", "-"}, 0, false, "Converted Markdown"}, {[]string{"convert", "-", "--pretty"}, 0, true, "html"},
+		{[]string{"draft", "file.md"}, 1, true, "required flag"}, {[]string{"wechat", "--json"}, 1, true, "interactive terminal"},
 		{[]string{"--text", "unknown"}, 1, false, "unknown command"}, {[]string{"codex", "switch", "openai"}, 1, true, "FILE_NOT_FOUND"}, {[]string{"tui", "--json"}, 1, true, "interactive terminal"}, {[]string{"codex", "--json"}, 1, true, "interactive terminal"},
 		{[]string{"dsh", "switch", "zenmux", "--dry-run", "--patch-file", patch}, 1, true, "unknown flag"},
 		{[]string{"dsh", "--json"}, 1, true, "interactive terminal"},
 		{[]string{"dsh", "switch"}, 1, true, "interactive terminal"},
-		{[]string{"dsh", "refresh-models"}, 1, true, "interactive terminal"},
+		{[]string{"codex", "refresh"}, 1, true, "FILE_NOT_FOUND"},
 		{[]string{"dsh", "refresh", "--patch-file", patch}, 1, true, "dsh switch zenmux"},
-		{[]string{"--text", "deepseek-harness", "refresh-models", "zenmux", "--patch-file", patch}, 1, false, "dsh switch zenmux"},
+		{[]string{"--text", "dsh", "refresh", "--patch-file", patch}, 1, false, "dsh switch zenmux"},
 		{[]string{"dsh", "switch", "openai"}, 1, true, "INVALID_INPUT"},
 		{[]string{"dsh", "refresh", "zenmux", "extra"}, 1, true, "INVALID_INPUT"},
-		{[]string{"dsh", "auth", "zenmux", "--patch-file="}, 1, true, "needs a path"},
+		{[]string{"dsh", "switch", "zenmux", "--patch-file="}, 1, true, "needs a path"},
 		{[]string{"dsh", "switch", "zenmux", "--patch-file", "--dry-run"}, 1, true, "needs a path"},
 		{[]string{"--text", "--json", "config", "list"}, 1, true, "none of the others"},
 	} {
@@ -65,6 +65,37 @@ func TestOutputModes(t *testing.T) {
 		})
 	}
 }
+
+func TestRemovedCompatibilitySyntax(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("CODEX_HOME", home)
+	for _, tc := range []struct{ command, want string }{
+		{"wechat convert -", "unknown command"},
+		{"wechat post file.md", "unknown command"},
+		{"codex auth openai", "unknown command"},
+		{"codex refresh-models zenmux", "unknown command"},
+		{"codex refresh zenmux", "unknown command"},
+		{"deepseek-harness", "unknown command"},
+		{"dsh auth", "unknown command"},
+		{"dsh refresh-models zenmux", "unknown command"},
+		{"dsh refresh zenmux", "unknown command"},
+		{"convert --stdin", "unknown flag"},
+		{"convert --input -", "unknown flag"},
+		{"convert -i -", "unknown shorthand flag"},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			var out, diag bytes.Buffer
+			rc := execute(strings.Fields(tc.command), strings.NewReader("# Article"), &out, &diag)
+			var result output.Envelope
+			if rc != 1 || json.Unmarshal(out.Bytes(), &result) != nil || result.OK || result.Error == nil || result.Error.Code != output.CodeInvalidInput || !strings.Contains(result.Error.Message, tc.want) || diag.Len() != 0 {
+				t.Fatalf("expected a CLI usage error, got exit %d: %s / %s", rc, out.String(), diag.String())
+			}
+		})
+	}
+}
+
 func TestConvertPreservesSource(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "input.md")
 	if err := os.WriteFile(file, []byte("# Original"), 0600); err != nil {

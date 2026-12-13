@@ -25,21 +25,35 @@ func back(label string) item {
 func form(title, note string, fields []field, submit func(*model, []string) tea.Cmd) page {
 	return page{title: title, note: note, fields: fields, values: make([]string, len(fields)), submit: submit}
 }
+
+// Keep settings with their workflow. The direct `config` shortcut reuses them.
+func wechatSettings() []item {
+	return []item{
+		goTo("Set default theme", "Set the theme for future Markdown conversions.", "theme"),
+		run("View settings", "Show merged settings, with secrets masked.", "config", "list"),
+		run("Configuration paths", "Find your configuration file and see what was loaded.", "config", "path"),
+		run("Initialize configuration", "Create a user config only if it does not exist.", "init"),
+	}
+}
+
 func (m *model) section(id string) page {
 	switch id {
 	case "home":
-		return menu("Start here", "Choose a tool. You can also run each workflow directly from your shell.",
-			goTo("WeChat publishing", "Convert articles and create drafts.", "wechat"),
+		return menu("Start here", "Choose a tool, or run its command directly in your shell.",
+			goTo("WeChat publishing", "Convert articles, create drafts and customize WeChat settings.", "wechat"),
 			goTo("Codex providers", "Switch provider or refresh the model catalog.", "codex"),
 			goTo("DeepSeek Harness", "Configure ZenMux or refresh its model list.", "dsh"),
-			goTo("Configuration", "Inspect settings and manage local preferences.", "settings"),
+			goTo("Install skills", "Choose skills from the catalog and install globally or in this project.", "skills"),
 			run("Build information", "Show the version and commit of this binary.", "--version"),
 		)
+	case "skills":
+		return page{title: "Install skills", picker: &skillPicker{}}
 	case "wechat":
-		return menu("WeChat publishing", "Work locally to convert, or send a draft to your Official Account.",
+		items := []item{
 			goTo("Convert Markdown", "No WeChat credentials required.", "convert"),
 			goTo("Create a draft", "Uploads local images and cover; never publishes publicly.", "draft"),
-		)
+		}
+		return menu("WeChat publishing", "Convert articles, create drafts or manage publishing settings.", append(items, wechatSettings()...)...)
 	case "convert":
 		return form("Convert Markdown", "Enter a file path without shell quotes.", []field{{"Markdown file", "article.md"}}, func(m *model, v []string) tea.Cmd {
 			path := v[0]
@@ -64,7 +78,7 @@ func (m *model) section(id string) page {
 	case "codex":
 		return menu("Codex providers", "Close Codex before switching providers and restart it afterward.",
 			goTo("Switch provider", "Choose OpenAI or ZenMux.", "switch"),
-			run("Refresh model catalog", "Update the ZenMux catalog without switching accounts.", "codex", "refresh", "zenmux"),
+			run("Refresh model catalog", "Update the ZenMux catalog without switching accounts.", "codex", "refresh"),
 		)
 	case "switch":
 		note := "Press Enter to switch providers immediately."
@@ -75,27 +89,16 @@ func (m *model) section(id string) page {
 			run("OpenAI", "Restore your trusted local authentication backup.", "codex", "switch", "openai"),
 			run("ZenMux", "Refresh the catalog and set the Responses provider.", "codex", "switch", "zenmux"),
 		)
-	case "refresh":
-		return menu("Refresh model catalog", "Choose the provider to refresh.",
-			run("ZenMux", "Update the catalog without switching accounts.", "codex", "refresh", "zenmux"))
 	case "dsh":
 		return menu("DeepSeek Harness", "Manage ZenMux without changing your default model.",
 			run("Configure ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh", "switch", "zenmux"),
-			run("Refresh ZenMux models", "Replace the model list and keep provider settings.", "dsh", "refresh", "zenmux"),
+			run("Refresh ZenMux models", "Replace the model list and keep provider settings.", "dsh", "refresh"),
 		)
 	case "dsh-switch":
 		return menu("DeepSeek Harness", "Choose the provider to configure.",
 			run("ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh", "switch", "zenmux"))
-	case "dsh-refresh":
-		return menu("DeepSeek Harness", "Choose the provider to refresh.",
-			run("ZenMux", "Replace the model list and keep provider settings.", "dsh", "refresh", "zenmux"))
 	case "settings":
-		return menu("Configuration", "Inspect effective settings. Credentials are redacted in the list.",
-			run("View settings", "Show merged settings, with secrets masked.", "config", "list"),
-			run("Configuration paths", "Find your configuration file and see what was loaded.", "config", "path"),
-			run("Initialize configuration", "Create a user config only if it does not exist.", "init"),
-			goTo("Set default theme", "Set the theme for future Markdown conversions.", "theme"),
-		)
+		return menu("WeChat settings", "Inspect effective settings. Credentials are redacted in the list.", wechatSettings()...)
 	case "theme":
 		var items []item
 		for _, theme := range strings.Fields("default minimal midnight newspaper tech-modern") {

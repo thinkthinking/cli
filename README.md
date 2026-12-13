@@ -2,12 +2,16 @@
 
 [简体中文](README.zh-CN.md) · **English**
 
-> A local CLI toolbox for agents, scripts, and developers. Turn Markdown into HTML for WeChat Official Accounts, create drafts, and manage providers for Codex and DeepSeek Harness.
+> A local CLI toolbox for agents, scripts, and developers. Install agent skills, publish WeChat drafts, and manage providers for Codex and DeepSeek Harness.
 
 [![release](https://img.shields.io/github/v/release/thinkthinking/cli)](https://github.com/thinkthinking/cli/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-`thinkthinking` ships as a single Go executable. Run it in a terminal for a keyboard-driven workspace, or invoke a command directly for a readable result. Redirect stdout or pass `--json` for the stable agent interface. The WeChat conversion pipeline is adapted from [wewrite](https://github.com/oaker-io/wewrite).
+![The thinkthinking terminal workspace: select skills, choose a project or global destination, review sources and follow installation progress](assets/thinkthinking-tui.gif)
+
+Run `thinkthinking` to open the workspace, or `thinkthinking skills` to jump straight to the [skill picker](#install-agent-skills). The preview uses frames rendered by the TUI with example paths and installation results.
+
+**For scripts and agents**, pipe stdout or pass `--json` for a [single JSON result](#json-output) without colors, progress indicators or prompts. The WeChat conversion pipeline is adapted from [wewrite](https://github.com/oaker-io/wewrite).
 
 ## Install and update
 
@@ -54,15 +58,18 @@ To pin a release, set `THINKTHINKING_VERSION` before `bash` (for example, `THINK
 | If you want to… | Run |
 |---|---|
 | Explore the tools | `thinkthinking` (or `thinkthinking tui`) in a terminal |
+| Browse skills without installing | `thinkthinking skills list` |
 | Read a result in your terminal | `thinkthinking convert article.md` |
 | Save the actual HTML | `thinkthinking convert article.md -o article.html` |
 | Parse a result in a script | `thinkthinking --json config list` or `thinkthinking config list \| jq .data` |
 
-**Workspace controls:** ↑/↓ or j/k to move, Enter to select, Esc to go back, q to quit a menu. The workspace supports article conversion, HTML preview/export, draft creation, Codex and DeepSeek Harness providers, and configuration. Draft creation asks for confirmation. Selecting a provider or a model refresh runs the operation immediately. Scroll long results with ↑/↓ and press Enter to return.
+**Workspace controls:** ↑/↓ or j/k to move, Enter to select, Esc to go back, q to quit a menu. You can navigate during the opening animation. Small terminals use a compact header. Use `--no-color` or set `NO_COLOR=1` to disable colors in both the workspace and direct commands.
+
+Open **WeChat publishing** (or run `thinkthinking wechat`) for article conversion, HTML preview/export, draft creation, default themes, settings, configuration paths and initialization. Codex and DeepSeek Harness have their own provider menus. Draft creation asks for confirmation. Selecting a provider or a model refresh runs the operation immediately. Scroll long results with ↑/↓ and press Enter to return.
 
 **Output contract:** A terminal gets readable text, with errors on stderr. Piped or redirected stdout gets one JSON envelope, including on errors (nonzero exit). `--json` forces JSON even in a pseudo-terminal, `--pretty` requests indented JSON, and `--text` forces text through a pipe. The workspace never opens in JSON mode or without an interactive terminal. Help and shell completions remain plain text.
 
-Upgrading an existing script? `wechat convert`, `wechat post`, `codex auth`, and `codex refresh-models zenmux` still work. Agents that allocate a terminal should pass `--json` explicitly.
+Agents that allocate a terminal should pass `--json` explicitly.
 
 ## Quick start
 
@@ -94,7 +101,8 @@ thinkthinking draft article.md \
 | `thinkthinking config get <key>` | Read a configuration value |
 | `thinkthinking config set <key> <value>` | Write a configuration value |
 | `thinkthinking config list` | List configuration with sensitive values redacted |
-| `thinkthinking convert <file>` | Convert Markdown to WeChat-compatible HTML |
+| `thinkthinking wechat` | Open the WeChat publishing workspace |
+| `thinkthinking convert <file>` | Convert Markdown to WeChat-compatible HTML; use `-` for stdin |
 | `thinkthinking draft <file>` | Create a WeChat Official Account draft |
 | `thinkthinking codex` | Choose an operation and provider interactively |
 | `thinkthinking codex switch zenmux\|openai` | Switch Codex provider configuration without logging in |
@@ -102,8 +110,27 @@ thinkthinking draft article.md \
 | `thinkthinking dsh` | Open the DeepSeek Harness workspace |
 | `thinkthinking dsh switch zenmux` | Configure ZenMux and sync models without changing the default model |
 | `thinkthinking dsh refresh` | Refresh only the existing ZenMux model list |
+| `thinkthinking skills` | Select skills, review sources and choose where to install |
+| `thinkthinking skills list` | Read the current catalog without installing |
+| `thinkthinking skills install --scope project\|global <name...>` | Install named entries; use `--all` instead of names for the entire catalog |
 
 Global flags: `--json`, `--text`, `--config`, `--pretty`, `--quiet`, `--no-color`, `--trace-id`, `--verbose`. Run any command with `-h` for usage and examples.
+
+### Install agent skills
+
+Open **Install skills** or run `thinkthinking skills`. All entries start selected (● selected, ○ unselected). Use **Space** to toggle one, **a** to select or clear all, **r** to reload, and **Enter** to continue. Choose the current project (`$PWD/.agents/skills`) or your account (`~/.agents/skills`). Review the absolute path, sources and skill count. Press Tab to inspect bundle contents, then Enter to install. Esc goes back or cancels a running install; completed installations remain.
+
+```bash
+thinkthinking skills list
+thinkthinking skills install --scope project vibe-writing frontend-design
+thinkthinking skills install --scope global zenmux-context
+```
+
+The picker groups entries under **thinkthinking**, **zenmux** and **UI Design**. An entry marked `bundle` can install several skills. The review shows the expanded count. Individually listed skills take priority and are never added back through a bundle if deselected.
+
+Installing skills requires Node.js ≥22.20, npm/npx and Git. Browsing the catalog does not. The installer uses `skills@1.10.1` with `--agent universal --copy`. Direct installs skip the review. Only install trusted sources; existing skills can be replaced.
+
+**Edit the catalog without releasing the CLI:** update [catalog.json](internal/core/skills/catalog.json) on `master`. Each visit reads the GitHub raw file. If GitHub is unavailable, the interface identifies the embedded snapshot. For local testing, set `THINKTHINKING_SKILLS_CATALOG` to a JSON file or an HTTPS URL. Entries have a unique `name` and a `source` (GitHub `owner/repo` or HTTPS URL). Use `"bundle": true` for sites exposing `/.well-known/agent-skills/index.json`.
 
 ### Manage Codex
 
@@ -115,11 +142,11 @@ thinkthinking codex switch openai
 thinkthinking codex switch openai --auth-file /private/path/openai.json
 ```
 
-- The default Codex directory is `~/.codex`; override it with `CODEX_HOME`. Close Codex before changing its provider and restart it afterward.
-- ZenMux setup requires network access and a local Codex CLI that supports `codex debug models` and `model_catalog_json`. Set `CODEX_BIN` to override the Codex executable. Catalog entries are filtered and tested with the local Codex CLI before replacing the existing catalog. Set `ZENMUX_API_KEY` in the environment that launches Codex; `thinkthinking` does not read `.env` files, save the key, or log in. See the [ZenMux Codex guide](https://docs.zenmux.ai/zh/best-practices/codex).
+- Codex Desktop and CLI are supported. Switching and refreshing require an existing `~/.codex/config.toml` (or `config.toml` under `CODEX_HOME`). If missing, install and launch Codex or check the directory. Close Codex before switching providers and restart it afterward.
+- ZenMux setup requires network access. Desktop-only installs use ZenMux model IDs after filtering for text, Responses and tool support. If a local Codex CLI is available, `codex debug models` also matches built-in models and tests the new catalog before replacing the existing one. Set `CODEX_BIN` to override the executable. Set `ZENMUX_API_KEY` in the environment that launches Codex; `thinkthinking` does not read `.env` files, save the key, or log in. See the [ZenMux Codex guide](https://docs.zenmux.ai/zh/best-practices/codex).
 - The default ZenMux switch preserves unrelated settings. `--full-access-preset` explicitly sets `approval_policy="never"` and `sandbox_mode="danger-full-access"`; switching back to OpenAI does **not** undo those settings.
 - Switching back to OpenAI restores a valid, nonempty JSON object from `CODEX_HOME/auth.json.bck` or `--auth-file` and removes only the ZenMux selectors. Prepare your own trusted backup and never share or commit authentication files.
-- The catalog is written to `CODEX_HOME/model-catalogs/zenmux.json` with a `.source.json` snapshot. `refresh zenmux --output <file>` writes to a different path without changing Codex's config reference. Changed account files receive private `.bak.*` backups.
+- The catalog is written to `CODEX_HOME/model-catalogs/zenmux.json` with a `.source.json` snapshot. `thinkthinking codex refresh --output <file>` writes to a different path without changing Codex's config reference. Changed account files receive private `.bak.*` backups.
 
 ### Manage DeepSeek Harness
 
@@ -129,8 +156,8 @@ thinkthinking dsh refresh
 thinkthinking dsh refresh --patch-file ./cordis.patch.yml
 ```
 
-- `switch zenmux` (alias `auth zenmux`) sets up the `llm-pi-ai` ZenMux provider using Anthropic Messages at `https://zenmux.ai/api/anthropic`. Only the `ZENMUX_API_KEY` reference is saved. The public catalog needs no key; make the key available to DeepSeek Harness when using the models.
-- `refresh` (also `refresh-models zenmux`) replaces only the provider's `models` list, including manual model edits. It keeps the [ZenMux API](https://zenmux.ai/api/anthropic/v1/models) order, names, token limits and supported `text` / `image` inputs. Missing limits use Harness defaults. Every model gets `off: null`, `low: low`, `medium: medium` and `high: high`.
+- `switch zenmux` sets up the `llm-pi-ai` ZenMux provider using Anthropic Messages at `https://zenmux.ai/api/anthropic`. Only the `ZENMUX_API_KEY` reference is saved. The public catalog needs no key; make the key available to DeepSeek Harness when using the models.
+- `refresh` replaces only the provider's `models` list, including manual model edits. It keeps the [ZenMux API](https://zenmux.ai/api/anthropic/v1/models) order, names, token limits and supported `text` / `image` inputs. Missing limits use Harness defaults. Every model gets `off: null`, `low: low`, `medium: medium` and `high: high`.
 - Both commands target `~/.dsh/profiles/desktop/cordis.patch.yml` unless you pass `--patch-file`. Changed files receive a private `.bak.*` backup before replacement. Neither command changes the default model or other providers.
 
 ### Convert Markdown for WeChat
@@ -139,7 +166,7 @@ thinkthinking dsh refresh --patch-file ./cordis.patch.yml
 thinkthinking convert article.md
 thinkthinking convert article.md --output dist/article.html
 thinkthinking convert article.md --theme midnight
-thinkthinking convert --stdin < article.md
+thinkthinking convert - < article.md
 ```
 
 Built-in themes: `default`, `minimal`, `midnight`, `newspaper`, and `tech-modern`. Override a theme with a YAML file of the same name in `~/.thinkthinking/themes/` or `./.thinkthinking/themes/`. Disable individual compatibility tweaks with `--no-darkmode`, `--no-footnotes`, or `--no-containers`.

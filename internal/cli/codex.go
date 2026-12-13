@@ -13,19 +13,15 @@ import (
 func newCodexCmd(o *options) *cobra.Command {
 	var preset bool
 	var authFile, outputFile string
-	extra := func(cmd *cobra.Command) []string {
-		var flags []string
-		if preset {
-			flags = append(flags, "--full-access-preset")
-		}
-		for _, k := range []string{"output", "auth-file"} {
-			if f := cmd.Flags().Lookup(k); f != nil && f.Changed {
-				flags = append(flags, "--"+k+"="+f.Value.String())
-			}
-		}
-		return flags
+	cmd := &cobra.Command{
+		Use: "codex", Short: "Manage Codex providers and model catalogs",
+		Example: `  thinkthinking codex
+  thinkthinking codex switch openai
+  thinkthinking codex switch zenmux
+  thinkthinking codex refresh`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "codex", nil) },
 	}
-	cmd := &cobra.Command{Use: "codex", Short: "Manage Codex providers and model catalogs", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "codex", extra(cmd)) }}
 	run := func(switching bool) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, args []string) error {
 			for _, k := range []string{"output", "auth-file"} {
@@ -36,12 +32,15 @@ func newCodexCmd(o *options) *cobra.Command {
 					}
 				}
 			}
-			if len(args) == 0 && (switching || cmd.CalledAs() == "refresh-models") {
-				entry := "refresh"
-				if switching {
-					entry = "switch"
+			if switching && len(args) == 0 {
+				var extra []string
+				if preset {
+					extra = append(extra, "--full-access-preset")
 				}
-				return launch(cmd, o, entry, extra(cmd))
+				if authFile != "" {
+					extra = append(extra, "--auth-file="+authFile)
+				}
+				return launch(cmd, o, "switch", extra)
 			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
@@ -59,11 +58,11 @@ func newCodexCmd(o *options) *cobra.Command {
 		}
 	}
 	valid := cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs)
-	sw := &cobra.Command{Use: "switch [openai|zenmux]", Aliases: []string{"auth"}, Short: "Switch provider without logging in", Long: `Close Codex before switching; restart it afterward. OpenAI restores a trusted
+	sw := &cobra.Command{Use: "switch [openai|zenmux]", Short: "Switch provider without logging in", Long: `Close Codex before switching; restart it afterward. OpenAI restores a trusted
 local auth backup. ZenMux refreshes the catalog and needs ZENMUX_API_KEY at runtime.`, Args: valid, ValidArgs: []string{"openai", "zenmux"}, RunE: run(true)}
 	sw.Flags().StringVar(&authFile, "auth-file", "", "Trusted OpenAI backup (default: CODEX_HOME/auth.json.bck)")
 	sw.Flags().BoolVar(&preset, "full-access-preset", false, "ZenMux only: disable sandbox and approvals; switching back does not undo this")
-	refresh := &cobra.Command{Use: "refresh [zenmux]", Aliases: []string{"refresh-models"}, Short: "Refresh the ZenMux catalog without switching providers", Args: valid, ValidArgs: []string{"zenmux"}, RunE: run(false)}
+	refresh := &cobra.Command{Use: "refresh", Short: "Refresh the ZenMux catalog without switching providers", Args: cobra.NoArgs, RunE: run(false)}
 	refresh.Flags().StringVarP(&outputFile, "output", "o", "", "Write the catalog to this file instead of the default path")
 	cmd.AddCommand(sw, refresh)
 	return cmd

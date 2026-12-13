@@ -1,0 +1,29 @@
+{
+  "groups": [
+    {
+      "name": "thinkthinking",
+      "skills": [
+        {"name": "vibe-writing", "source": "thinkthinking/skills"},
+        {"name": "vibe-product-design", "source": "thinkthinking/skills"},
+        {"name": "vibe-references", "source": "thinkthinking/skills"}
+      ]
+    },
+    {
+      "name": "zenmux",
+      "skills": [
+        {"name": "zenmux-context", "source": "https://github.com/zenmux/skills"},
+        {"name": "zenmux-image-generation", "source": "https://github.com/zenmux/skills"}
+      ]
+    },
+    {
+      "name": "UI Design",
+      "skills": [
+        {"name": "frontend-design", "source": "https://github.com/anthropics/skills"},
+        {"name": "uizze", "source": "https://uizze.sh/", "bundle": true},
+        {"name": "design-mobile-apps", "source": "https://github.com/designed-by-ai/skills"},
+        {"name": "remotion-best-practices", "source": "https://github.com/remotion-dev/skills"},
+        {"name": "design-taste-frontend", "source": "https://github.com/leonxlnx/taste-skill"}
+      ]
+    }
+  ]
+}

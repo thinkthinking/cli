@@ -1,5 +1,5 @@
-// Package tui implements the keyboard-driven workspace. Its only backend is a
-// typed callback: user input is passed as arguments, never evaluated by a shell.
+// Package tui implements the keyboard-driven workspace. User input is passed
+// as arguments, never evaluated by a shell.
 package tui
 
 import (
@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/thinkthinking/cli/internal/core/output"
 )
 
 type Runner func(context.Context, []string) (string, error)
@@ -30,6 +31,8 @@ type page struct {
 	edit        textinput.Model
 	step        int
 	validation  string
+	picker      *skillPicker
+	review      *skillReview
 	submit      func(*model, []string) tea.Cmd
 }
 type outcome struct {
@@ -44,6 +47,10 @@ type model struct {
 	run                   Runner
 	cancel                context.CancelFunc
 	busy, stopping        bool
+	status                string
+	progress              string
+	home, tickPending     bool
+	frame, pulse          int
 	result                *outcome
 	offset, width, height int
 	noColor               bool
@@ -62,19 +69,31 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, entry string, extra [
 	return err
 }
 func newModel(ctx context.Context, entry string, extra []string, noColor bool, run Runner) *model {
-	m := &model{ctx: ctx, run: run, width: 80, height: 24, noColor: noColor, extra: extra}
+	m := &model{ctx: ctx, run: run, width: 80, height: 24, noColor: noColor, extra: extra, home: entry == "home"}
 	m.start = m.section(entry)
 	m.page = m.start
 	return m
 }
-func (*model) Init() tea.Cmd { return nil }
+func (m *model) Init() tea.Cmd {
+	if m.showLogo() && !m.noColor {
+		return m.nextFrame()
+	}
+	m.frame = introFrames
+	if m.picker != nil {
+		return m.loadSkills()
+	}
+	return nil
+}
 func (m *model) push(p page) tea.Cmd {
 	m.stack = append(m.stack, m.page)
 	m.page = p
+	if p.picker != nil {
+		return m.loadSkills()
+	}
 	if len(p.fields) > 0 {
 		return m.focus()
 	}
-	return nil
+	return m.pulseFocus()
 }
 func (m *model) back() tea.Cmd {
 	n := len(m.stack)
@@ -83,7 +102,7 @@ func (m *model) back() tea.Cmd {
 	}
 	m.page = m.stack[n-1]
 	m.stack = m.stack[:n-1]
-	return nil
+	return m.pulseFocus()
 }
 func (m *model) focus() tea.Cmd {
 	e := textinput.New()
@@ -97,14 +116,38 @@ func (m *model) focus() tea.Cmd {
 	return m.edit.Focus()
 }
 func (m *model) begin(args []string) tea.Cmd {
+	run := m.run
+	return m.work("Working…", func(ctx context.Context) tea.Msg {
+		txt, err := run(ctx, args)
+		return outcome{txt, err}
+	})
+}
+func (m *model) work(status string, fn func(context.Context) tea.Msg) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.cancel = cancel
 	m.busy = true
-	run := m.run
-	return func() tea.Msg { txt, err := run(ctx, args); return outcome{txt, err} }
+	m.status = status
+	m.progress = ""
+	m.frame = 0
+	return tea.Batch(func() tea.Msg { return fn(ctx) }, m.nextFrame())
+}
+func (m *model) endWork() {
+	m.cancel()
+	m.cancel = nil
+	m.busy, m.stopping = false, false
+	m.frame = introFrames
 }
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
+	case frameMsg:
+		m.tickPending = false
+		m.pulse = max(0, m.pulse-1)
+		m.frame++
+		if m.busy || m.pulse > 0 || (m.showLogo() && m.frame < introFrames) {
+			return m, m.nextFrame()
+		}
+		m.frame = introFrames
+		return m, nil
 	case tea.WindowSizeMsg:
 		m.width = max(1, v.Width)
 		m.height = max(1, v.Height)
@@ -112,14 +155,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.edit.SetWidth(max(4, m.width-8))
 		}
 		return m, nil
+	case skillStep:
+		stopped := m.stopping
+		m.endWork()
+		return m, v(m, stopped)
 	case outcome:
-		m.cancel()
-		m.cancel = nil
-		m.busy = false
-		m.stopping = false
-		m.result = &v
-		m.offset = 0
-		return m, nil
+		if m.stopping && v.err != nil {
+			v.err = context.Canceled
+		}
+		m.endWork()
+		return m, m.showResult(v)
 	case tea.KeyPressMsg:
 		k := v.String()
 		if m.busy {
@@ -151,6 +196,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
+		if m.picker != nil {
+			return m, m.skillKey(k)
+		}
+		if m.review != nil {
+			return m, m.reviewKey(k)
+		}
 		if len(m.fields) > 0 {
 			switch k {
 			case "enter":
@@ -180,8 +231,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch k {
 		case "up", "k":
 			m.cursor = (m.cursor + len(m.items) - 1) % len(m.items)
+			return m, m.pulseFocus()
 		case "down", "j":
 			m.cursor = (m.cursor + 1) % len(m.items)
+			return m, m.pulseFocus()
 		case "enter":
 			return m, m.items[m.cursor].selectAction(m)
 		case "esc", "left", "backspace":
@@ -203,69 +256,86 @@ func (m *model) resultLines() []string {
 	return strings.Split(ansi.Hardwrap(strings.TrimRight(m.result.text, "\n"), max(1, m.width-4), true), "\n")
 }
 func (m *model) maxOffset() int { return max(0, len(m.resultLines())-m.bodyRows()) }
-func (m *model) accent(s string) string {
-	if m.noColor {
-		return s
-	}
-	return "\x1b[1;36m" + s + "\x1b[0m"
-}
 func (m *model) View() tea.View {
 	var b strings.Builder
 	line := func(s string) { fmt.Fprintln(&b, ansi.Truncate(s, max(1, m.width-1), "…")) }
-	line(m.accent("  THINKTHINKING") + "   /   Workspace")
+	header := m.header()
+	for _, row := range header {
+		line(row)
+	}
 	line("")
-	line("  " + m.title)
+	line("  " + m.heading())
 	footer := "↑/↓ select   enter open   esc back   q quit"
 	switch {
 	case m.busy:
 		line("")
+		status := m.status
 		if m.stopping {
-			line("  Cancelling…")
-		} else {
-			line("  Working…")
+			status = "Cancelling…"
+		}
+		line("  " + m.activity() + " " + status)
+		if m.progress != "" && m.review != nil {
+			line("")
+			line("  " + m.progress)
+			line("  " + m.dim(output.Printable(m.review.path)))
 		}
 		footer = "esc / ctrl+c cancel operation"
 	case m.result != nil:
-		if m.result.err != nil {
-			line("  Action failed")
-		} else {
-			line("  Done")
-		}
+		line("  " + m.resultStatus())
 		line("")
 		lines := m.resultLines()
 		off := min(m.offset, max(0, len(lines)-m.bodyRows()))
 		for _, s := range lines[off:min(len(lines), off+m.bodyRows())] {
-			line("  " + s)
+			line("  " + m.detail(s))
 		}
 		footer = "↑/↓ scroll   enter return   q quit"
+	case m.picker != nil:
+		footer = m.viewSkills(line)
+	case m.review != nil:
+		footer = m.viewReview(line)
 	case len(m.fields) > 0:
-		line("  " + m.note)
+		if strings.Contains(m.note, "replaced") {
+			line("  " + m.paint(amber, m.note))
+		} else {
+			line("  " + m.dim(m.note))
+		}
 		line("")
-		line(fmt.Sprintf("  %d of %d · %s", m.step+1, len(m.fields), m.fields[m.step].label))
+		line("  " + m.accent(fmt.Sprintf("%d of %d", m.step+1, len(m.fields))) + " · " + m.fields[m.step].label)
 		line("  " + m.edit.View())
 		if m.validation != "" {
-			line("  " + m.validation)
+			line("  " + m.paint(coral, m.validation))
 		}
 		footer = "enter continue   esc back   ctrl+c quit"
 	default:
-		for _, s := range strings.Split(ansi.Wrap(m.note, max(1, m.width-4), ""), "\n") {
-			line("  " + s)
+		notes := strings.Split(ansi.Wrap(m.note, max(1, m.width-4), ""), "\n")
+		for _, s := range notes {
+			switch {
+			case strings.HasPrefix(m.note, "Warning:") || strings.Contains(m.note, "immediately") || strings.HasSuffix(m.title, "?"):
+				line("  " + m.paint(amber, s))
+			case m.title == "Choose installation scope":
+				line("  " + m.detail(s))
+			default:
+				line("  " + m.dim(s))
+			}
 		}
 		line("")
-		rows := max(1, m.height-9)
+		rows := max(1, m.height-len(header)-len(notes)-7)
 		first := max(0, m.cursor-rows+1)
 		for i := first; i < min(len(m.items), first+rows); i++ {
-			s := "    " + m.items[i].label
-			if i == m.cursor {
-				s = m.accent("  › " + m.items[i].label)
+			if i > first && rows >= 2*len(m.items)-1 {
+				line("")
 			}
-			line(s)
+			suffix := ""
+			if i == m.cursor && !m.noColor {
+				suffix = "→"
+			}
+			line(m.row(m.items[i].label, "", suffix, i == m.cursor))
 		}
 		line("")
-		line("  " + m.items[m.cursor].hint)
+		line("  " + m.dim(m.items[m.cursor].hint))
 	}
 	line("")
-	line("  " + footer)
+	line("  " + m.keys(footer))
 	v := tea.NewView(strings.TrimSuffix(b.String(), "\n"))
 	v.AltScreen = true
 	return v

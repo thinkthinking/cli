@@ -5,10 +5,15 @@ An interactive terminal workspace and scriptable CLI for WeChat publishing, Code
 ```bash
 npm install -g @thinkthinking/cli
 thinkthinking                             # English keyboard-driven workspace
+thinkthinking wechat                      # WeChat publishing workspace
 thinkthinking convert article.md --preview
+thinkthinking convert - --json < article.md
+thinkthinking draft article.md --title "Field notes" --author Alex --cover cover.jpg
 thinkthinking codex switch openai         # restore a trusted local backup
+thinkthinking codex refresh               # refresh the ZenMux model catalog
 thinkthinking dsh switch zenmux           # configure ZenMux and sync models
-thinkthinking dsh refresh                # refresh an existing ZenMux provider
+thinkthinking dsh refresh                 # refresh an existing ZenMux provider
+thinkthinking skills                      # select skills and destination (Node.js 22.20+)
 thinkthinking --json config list          # stable machine-readable output
 ```
 

@@ -13,12 +13,10 @@ import (
 	"github.com/thinkthinking/cli/internal/core/wechat"
 )
 
-// newWeChatConvertCmd 实现 `thinkthinking wechat convert`。
-func newWeChatConvertCmd() *cobra.Command {
+// newConvertCmd 实现 `thinkthinking convert`。
+func newConvertCmd() *cobra.Command {
 	var (
-		input     string
 		out       string
-		stdin     bool
 		theme     string
 		noDark    bool
 		noFoot    bool
@@ -28,20 +26,16 @@ func newWeChatConvertCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "convert [file]",
+		Use:   "convert <file|->",
 		Short: "Convert Markdown to WeChat-ready HTML",
-		Long:  `Convert a local Markdown file without WeChat credentials. Use --preview for a browser preview, -o to write a file, or --json to read data.html.`,
+		Long:  `Convert Markdown without WeChat credentials. Pass a file or - to read stdin. Use --preview for a browser preview, -o to write a file, or --json to read data.html.`,
 		Example: `  thinkthinking convert article.md --preview
   thinkthinking convert article.md -o article.html
   thinkthinking convert - --json < article.md`,
-		Args: cobra.MaximumNArgs(1),
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// 位置参数（若有）覆盖 --input：thinkthinking wechat convert article.md
-			if len(args) == 1 {
-				input = args[0]
-			}
-			// 读取 Markdown 来源：位置参数/--input 或 --stdin。
-			markdown, srcLabel, aerr := readMarkdownSource(cmd, input, stdin)
+			input := args[0]
+			markdown, srcLabel, aerr := readMarkdownSource(cmd, input)
 			if aerr != nil {
 				return aerr
 			}
@@ -82,7 +76,7 @@ func newWeChatConvertCmd() *cobra.Command {
 			// html 字段策略：指定 --output 时写文件并省略完整 html（防止 JSON 过大），
 			// 否则把 html 带在返回里。--copy / --preview 只新增字段，不改变既有取值。
 			if out != "" {
-				if !stdin && input != "-" {
+				if input != "-" {
 					source, e1 := os.Stat(input)
 					dest, e2 := os.Stat(out)
 					if e1 == nil && e2 == nil && os.SameFile(source, dest) {
@@ -139,9 +133,7 @@ func newWeChatConvertCmd() *cobra.Command {
 	}
 
 	f := cmd.Flags()
-	f.StringVarP(&input, "input", "i", "", "Markdown input file (or use the positional path)")
 	f.StringVarP(&out, "output", "o", "", "Write HTML to this file")
-	f.BoolVar(&stdin, "stdin", false, "Read Markdown from stdin (also: convert -)")
 	f.StringVarP(&theme, "theme", "t", "", "Select a theme")
 	f.BoolVar(&noDark, "no-darkmode", false, "Disable dark-mode attributes")
 	f.BoolVar(&noFoot, "no-footnotes", false, "Keep external links inline")
@@ -151,9 +143,9 @@ func newWeChatConvertCmd() *cobra.Command {
 	return cmd
 }
 
-// readMarkdownSource 按 --stdin / --input 读取 Markdown，返回内容与来源标签。
-func readMarkdownSource(cmd *cobra.Command, input string, stdin bool) (string, string, *output.AppError) {
-	if stdin || input == "-" {
+// readMarkdownSource 从文件或标准输入读取 Markdown，返回内容与来源标签。
+func readMarkdownSource(cmd *cobra.Command, input string) (string, string, *output.AppError) {
+	if input == "-" {
 		data, err := io.ReadAll(cmd.InOrStdin())
 		if err != nil {
 			return "", "", output.Wrap(err, output.CodeInvalidInput)
@@ -161,7 +153,7 @@ func readMarkdownSource(cmd *cobra.Command, input string, stdin bool) (string, s
 		return string(data), "<stdin>", nil
 	}
 	if input == "" {
-		return "", "", output.New(output.CodeInvalidInput, "missing Markdown input: pass a file as [file] or --input, or use --stdin")
+		return "", "", output.New(output.CodeInvalidInput, "missing Markdown input: pass a file or - to read stdin")
 	}
 	data, err := os.ReadFile(input)
 	if err != nil {
