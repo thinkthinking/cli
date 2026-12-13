@@ -65,7 +65,15 @@ func (r *Report) Run(ctx context.Context, t Target) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	cmd := npxCommand(ctx, t.args(r.Scope))
+	// npm exec checks devEngines at its local prefix, even for standalone
+	// tools. Isolate npm from the project but keep the cwd for skills.
+	prefix, err := os.MkdirTemp("", "thinkthinking-npx-*")
+	if err != nil {
+		r.Failed = append(r.Failed, fmt.Sprintf("%s: create temporary npm prefix: %v", t.Name, err))
+		return
+	}
+	defer os.RemoveAll(prefix)
+	cmd := npxCommand(ctx, append([]string{"--prefix", prefix}, t.args(r.Scope)...))
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Env = append(os.Environ(), "NO_COLOR=1", "GIT_TERMINAL_PROMPT=0", "DISABLE_TELEMETRY=1", "npm_config_update_notifier=false")
 	var log tail

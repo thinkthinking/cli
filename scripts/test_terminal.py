@@ -52,10 +52,17 @@ def test_skills(binary, env):
         {'name': 'beta', 'source': 'fixtures/beta'},
     ]}]}))
     env = dict(env, THINKTHINKING_SKILLS_CATALOG=str(catalog))
+    (project / 'package.json').write_text(json.dumps({
+        'devEngines': {'packageManager': {'name': 'pnpm', 'onFail': 'download'}},
+    }))
     npx = Path(env['PATH']) / 'npx'
     npx.write_text('''#!/bin/sh
 set -eu
-echo "$*" >> "$HOME/npx.log"
+# npm checks devEngines at its prefix, but skills installs relative to cwd.
+test "$1" = --prefix && test -d "$2" && test ! -e "$2/package.json" || exit 1
+test -f "$PWD/package.json"
+echo "$2" >> "$HOME/npx.log"
+shift 2
 base=$PWD
 while [ "$1" != --skill ]; do
     if [ "$1" = --global ]; then base=$HOME; fi
@@ -89,7 +96,9 @@ done
     session(binary, env, ['skills'], [*globally, (b'\r', b'Installed 1 of 1'), quit_menu])
     assert (home / '.agents/skills/alpha/SKILL.md').read_text().strip() == 'alpha'
     assert not (home / '.agents/skills/beta').exists()
-    assert len((home / 'npx.log').read_text().splitlines()) == 3
+    prefixes = (home / 'npx.log').read_text().splitlines()
+    assert len(prefixes) == 3
+    assert all(not Path(prefix).exists() for prefix in prefixes)
 
 
 def main():

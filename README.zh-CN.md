@@ -138,6 +138,8 @@ thinkthinking draft article.md \
 2. 核对绝对路径、技能来源和整包展开后的数量，按 Tab 查看整包明细，确认后按 Enter 安装。Esc 返回；安装中按 Esc 停止，已完成的安装会保留。
 3. 只有安装功能需要 Node.js ≥22.20、npm/npx 和 Git。使用 `skills@1.10.1` 的 `--agent universal --copy`，不会自动分发给所有 Agent。只安装你信任的来源，同名技能可能被替换。
 
+在限定使用 pnpm 等包管理器的项目中，无需修改 `package.json`。CLI 用临时 `--prefix` 启动 `npx`，仍在当前工作目录安装项目技能。项目级 `.npmrc` 不会用于下载安装器；如需自定义 npm 镜像，请使用用户级配置或 `npm_config_registry` 环境变量。
+
 脚本可直接指定范围和名称，跳过交互确认：
 
 ```bash

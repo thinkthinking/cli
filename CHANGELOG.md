@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 · 2026-12-13
+
+- Fix `EBADDEVENGINES` when installing skills from projects that require pnpm or another package manager. The installer runs with a temporary npm prefix and keeps the selected destination.
+
 ## 0.4.0 · 2026-12-13
 
 - Codex switch and refresh now require an existing `config.toml` and work with Desktop alone. The CLI is optional for catalog matching and validation.

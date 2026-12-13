@@ -130,6 +130,8 @@ The picker groups entries under **thinkthinking**, **zenmux** and **UI Design**.
 
 Installing skills requires Node.js ≥22.20, npm/npx and Git. Browsing the catalog does not. The installer uses `skills@1.10.1` with `--agent universal --copy`. Direct installs skip the review. Only install trusted sources; existing skills can be replaced.
 
+Projects that require pnpm or another package manager need no `package.json` changes. The CLI gives `npx` a temporary `--prefix` while keeping the current working directory for project installs. To use a custom registry for the installer, set `npm_config_registry` or use your user-level npm configuration, not the project's `.npmrc`.
+
 **Edit the catalog without releasing the CLI:** update [catalog.json](internal/core/skills/catalog.json) on `master`. Each visit reads the GitHub raw file. If GitHub is unavailable, the interface identifies the embedded snapshot. For local testing, set `THINKTHINKING_SKILLS_CATALOG` to a JSON file or an HTTPS URL. Entries have a unique `name` and a `source` (GitHub `owner/repo` or HTTPS URL). Use `"bundle": true` for sites exposing `/.well-known/agent-skills/index.json`.
 
 ### Manage Codex
