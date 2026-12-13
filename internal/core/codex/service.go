@@ -8,7 +8,9 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/thinkthinking/cli/internal/core/configfile"
 	"github.com/thinkthinking/cli/internal/core/output"
+	"github.com/thinkthinking/cli/internal/core/zenmux"
 )
 
 // Only the public downloads and Codex validation subprocess are external.
@@ -18,11 +20,11 @@ type Service struct {
 	models   func(context.Context, ...string) ([]byte, error)
 }
 
-func NewService() *Service { return &Service{download: downloadPublic, models: debugModels} }
+func NewService() *Service { return &Service{download: zenmux.DownloadPublic, models: debugModels} }
 
 func codexHome() (string, error) {
 	if p := os.Getenv("CODEX_HOME"); p != "" {
-		return absolutePath(p)
+		return configfile.AbsolutePath(p)
 	}
 	p, err := os.UserHomeDir()
 	if err != nil {
@@ -68,13 +70,13 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		return nil, err
 	}
 	catalog := catalogIn(home)
-	config, err := managedPath(filepath.Join(home, "config.toml"))
+	config, err := configfile.ManagedPath(filepath.Join(home, "config.toml"))
 	if err != nil {
 		return nil, err
 	}
 	var authPath, source string
 	if provider == "openai" {
-		authPath, err = managedPath(filepath.Join(home, "auth.json"))
+		authPath, err = configfile.ManagedPath(filepath.Join(home, "auth.json"))
 		if err != nil {
 			return nil, err
 		}
@@ -82,11 +84,11 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		if source == "" {
 			source = filepath.Join(home, "auth.json.bck")
 		}
-		source, err = absolutePath(source)
+		source, err = configfile.AbsolutePath(source)
 		if err != nil {
 			return nil, err
 		}
-		p, err := managedPath(source)
+		p, err := configfile.ManagedPath(source)
 		if err != nil {
 			return nil, err
 		}
@@ -94,8 +96,8 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 			return nil, errors.New("authentication and configuration files must not point to the same target")
 		}
 	}
-	prepare := func() (*AuthResult, []*change, error) {
-		before, err := optionalFile(config)
+	prepare := func() (*AuthResult, []*configfile.Change, error) {
+		before, err := configfile.ReadOptional(config)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -103,9 +105,9 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		if err != nil {
 			return nil, nil, err
 		}
-		cfg := &change{path: config, before: before, after: after}
-		res := &AuthResult{Provider: provider, ConfigFile: config, DryRun: opts.DryRun, Changed: cfg.changed()}
-		var changes []*change
+		cfg := &configfile.Change{Path: config, Before: before, After: after}
+		res := &AuthResult{Provider: provider, ConfigFile: config, DryRun: opts.DryRun, Changed: cfg.Changed()}
+		var changes []*configfile.Change
 		if provider == "openai" {
 			data, err := os.ReadFile(source)
 			if os.IsNotExist(err) {
@@ -118,14 +120,14 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 			if json.Unmarshal(data, &obj) != nil || len(obj) == 0 {
 				return nil, nil, errors.New("OpenAI authentication backup must be a nonempty JSON object; provider unchanged")
 			}
-			old, err := optionalFile(authPath)
+			old, err := configfile.ReadOptional(authPath)
 			if err != nil {
 				return nil, nil, err
 			}
-			auth := &change{path: authPath, before: old, after: data}
+			auth := &configfile.Change{Path: authPath, Before: old, After: data}
 			changes = append(changes, auth)
-			res.Auth = &RestoredAuth{Source: source, Target: authPath, Changed: auth.changed()}
-			res.Changed = res.Changed || auth.changed()
+			res.Auth = &RestoredAuth{Source: source, Target: authPath, Changed: auth.Changed()}
+			res.Changed = res.Changed || auth.Changed()
 		}
 		return res, append(changes, cfg), nil
 	}
@@ -150,7 +152,7 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		if authPath != "" {
 			paths = append(paths, authPath)
 		}
-		unlock, err := lockFiles(paths...)
+		unlock, err := configfile.Lock(paths...)
 		if err != nil {
 			return nil, err
 		}
@@ -162,13 +164,13 @@ func (s *Service) Auth(ctx context.Context, provider string, opts AuthOptions) (
 		if err = ctx.Err(); err != nil {
 			return nil, err
 		}
-		if err := commit(changes, true); err != nil {
+		if err := configfile.Commit(changes, true); err != nil {
 			return nil, err
 		}
-		res.BackupFile = changes[len(changes)-1].backup
+		res.BackupFile = changes[len(changes)-1].Backup
 		res.Catalog = refreshed
 		if res.Auth != nil {
-			res.Auth.Backup = changes[0].backup
+			res.Auth.Backup = changes[0].Backup
 		}
 		return res, nil
 	}
@@ -187,17 +189,17 @@ func (s *Service) Refresh(ctx context.Context, outputFile string, dryRun bool) (
 	if outputFile == "" {
 		outputFile = catalogIn(home)
 	} else {
-		outputFile, err = absolutePath(outputFile)
+		outputFile, err = configfile.AbsolutePath(outputFile)
 		if err != nil {
 			return nil, err
 		}
 		// A custom catalog destination must never overwrite the active account.
-		target, err := managedPath(outputFile)
+		target, err := configfile.ManagedPath(outputFile)
 		if err != nil {
 			return nil, err
 		}
 		for _, name := range []string{"config.toml", "auth.json", "auth.json.bck"} {
-			p, err := managedPath(filepath.Join(home, name))
+			p, err := configfile.ManagedPath(filepath.Join(home, name))
 			if err != nil {
 				return nil, err
 			}

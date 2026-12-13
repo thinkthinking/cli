@@ -86,9 +86,11 @@ func (w *textWriter) Success(value any) error {
 		}
 		delete(m, "created_files")
 		delete(m, "created")
-	case "switch", "refresh":
+	case "switch", "refresh", "dsh":
 		if m["dry_run"] == true {
 			b.WriteString("Preview · no live files changed\n")
+		} else if w.command == "dsh" {
+			b.WriteString("DeepSeek Harness operation complete\n")
 		} else {
 			b.WriteString("Codex operation complete\n")
 		}

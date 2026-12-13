@@ -6,48 +6,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"time"
 
-	"github.com/thinkthinking/cli/internal/core/output"
+	"github.com/thinkthinking/cli/internal/core/configfile"
 )
 
 const (
 	modelsURL       = "https://zenmux.ai/api/v1/models"
 	capabilitiesURL = "https://zenmux.ai/models?sort=newest&supported_protocol=responses"
 )
-
-func downloadPublic(ctx context.Context, url string) ([]byte, error) {
-	client := http.Client{Timeout: 30 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if req.URL.Scheme != "https" || len(via) >= 10 {
-			return errors.New("unsafe redirect or too many redirects")
-		}
-		return nil
-	}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, output.Newf(output.CodeNetworkError, "could not download %s: %v", url, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, output.Newf(output.CodeNetworkError, "could not download %s: HTTP %d", url, resp.StatusCode)
-	}
-	const limit = 8 << 20
-	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil || len(b) > limit {
-		return nil, output.New(output.CodeNetworkError, "model response was unreadable or exceeded 8 MiB")
-	}
-	return b, nil
-}
 
 type limitedOutput struct{ buf bytes.Buffer }
 
@@ -95,7 +66,7 @@ func (s *Service) refresh(ctx context.Context, path string, dryRun bool) (*Catal
 	if dryRun {
 		dir = os.TempDir()
 	} else {
-		unlock, err := lockFiles(path)
+		unlock, err := configfile.Lock(path)
 		if err != nil {
 			return nil, err
 		}
@@ -126,7 +97,7 @@ func (s *Service) refresh(ctx context.Context, path string, dryRun bool) (*Catal
 		return nil, err
 	}
 	data = append(data, '\n')
-	staged, err := privateTemp(filepath.Join(dir, filepath.Base(path)), ".*.tmp", data)
+	staged, err := configfile.PrivateTemp(filepath.Join(dir, filepath.Base(path)), ".*.tmp", data)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +136,7 @@ func (s *Service) refresh(ctx context.Context, path string, dryRun bool) (*Catal
 		return nil, err
 	}
 	sourcePath := path + ".source.json"
-	sourceTemp, err := privateTemp(sourcePath, ".*.tmp", append(source, '\n'))
+	sourceTemp, err := configfile.PrivateTemp(sourcePath, ".*.tmp", append(source, '\n'))
 	if err != nil {
 		return nil, err
 	}

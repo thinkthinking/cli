@@ -7,9 +7,10 @@
 [![release](https://img.shields.io/github/v/release/thinkthinking/cli)](https://github.com/thinkthinking/cli/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-`thinkthinking` 是一个 Go 编写的单文件二进制 CLI，提供微信公众号和本机 Codex 管理工具：
+`thinkthinking` 是一个 Go 编写的单文件二进制 CLI，提供微信公众号、Codex 和 DeepSeek Harness 管理工具：
 
 - **`codex`** — 交互式或直接切换 OpenAI / ZenMux，或仅刷新 Codex 的 ZenMux 模型列表。
+- **`dsh`** — 为 DeepSeek Harness 配置 ZenMux 的 Anthropic Messages 接口，或只刷新模型列表。
 - **`convert`** — Markdown → 微信公众号兼容 HTML（CJK 自动空格、列表转 section、外链转脚注、暗黑模式、`:::` 容器块、120 字节摘要等修复一应俱全）。
 - **`draft`** — 一步发布草稿：自动转换 → 上传正文本地图片并回填 URL → 上传封面 → 写入草稿箱。
 
@@ -112,6 +113,9 @@ thinkthinking draft article.md \
 | `thinkthinking codex` | 在终端逐级选择操作、供应商 |
 | `thinkthinking codex switch zenmux\|openai` | 切换 Codex 的供应商配置，不执行登录 |
 | `thinkthinking codex refresh` | 只更新 ZenMux 模型列表，不切换供应商 |
+| `thinkthinking dsh` | 打开 DeepSeek Harness 工作台，默认选中预演 |
+| `thinkthinking dsh switch zenmux` | 配置 ZenMux 并同步模型，不切换默认模型 |
+| `thinkthinking dsh refresh` | 仅更新已有 ZenMux 供应商的模型列表 |
 
 全局 flags：`--text` `--json` `--config` `--pretty` `--quiet` `--no-color` `--trace-id` `--verbose`。
 
@@ -133,6 +137,19 @@ thinkthinking codex switch openai --auth-file /private/path/openai.json
 - **配置与权限**：默认仅写 `model_provider`、`model_catalog_json` 和 `[model_providers.zenmux]` 的接入字段，保留模型选择、沙箱、审批和其他设置。如果确实需要参考脚本完整的八项预设，可显式传 `switch zenmux --full-access-preset`。**这会设置 `approval_policy="never"` 和 `sandbox_mode="danger-full-access"`，切回 OpenAI 不会撤销。**
 - **OpenAI**：默认从 `CODEX_HOME/auth.json.bck` 恢复 `auth.json`，只移除 ZenMux 的顶层选择器；不会删除模型目录或 provider 段。请自行准备可信的 OpenAI 认证备份（或指定 `--auth-file`）；备份缺失或不是非空 JSON 对象时不会写入任何账户文件。若已有其他供应商处于选中状态，会拒绝覆盖。切换前后不应提交或分享认证文件及其备份。
 - **结果与备份**：默认目录为 `CODEX_HOME/model-catalogs/zenmux.json`，同目录保存 `.source.json` 来源快照；单独刷新可用 `--output <文件>` 改写目标，不会更新 Codex 配置引用。账户文件有变化才创建私有 `.bak.*` 备份并逐文件替换，失败时回滚；若目录已刷新而账户写入失败，错误会明确说明。`--dry-run` 不替换正式文件。非交互环境须写全命令；不会等待键盘输入。
+
+### 管理 DeepSeek Harness
+
+```bash
+thinkthinking dsh switch zenmux --dry-run  # 下载并预演，不写文件
+thinkthinking dsh switch zenmux            # 配置接入并同步模型
+thinkthinking dsh refresh                  # 只刷新已有模型列表
+thinkthinking dsh refresh --patch-file ./cordis.patch.yml
+```
+
+- `switch zenmux`（别名 `auth zenmux`）在 `llm-pi-ai` 的 `config.providers.zenmux` 下设置 `displayName: ZenMux`、`api: anthropic-messages`、`baseURL: https://zenmux.ai/api/anthropic` 和 `apiKeyEnv: ZENMUX_API_KEY`。刷新无需密钥，调用模型时请确保 DSH 能获取 `ZENMUX_API_KEY`。
+- `refresh`（也可写 `refresh-models zenmux`）仅替换整个 `models` 列表，包括手工修改的模型项。按 [ZenMux 接口](https://zenmux.ai/api/anthropic/v1/models) 顺序同步 ID、名称、上下文、输出上限和 DSH 支持的 `text` / `image` 输入。缺失的上限使用 DSH 默认值。所有模型统一使用 `off: null`、`low: low`、`medium: medium`、`high: high`。
+- 两条命令默认编辑 `~/.dsh/profiles/desktop/cordis.patch.yml`，可用 `--patch-file` 指定其他文件。已有文件发生变化时先创建同目录的私有 `.bak.*` 备份。`--dry-run` 只预演，不写入文件。两条命令都不修改其他供应商或默认模型。
 
 ### wechat convert
 

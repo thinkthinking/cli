@@ -1,4 +1,5 @@
-package codex
+// Package configfile provides guarded writes for user-managed configuration files.
+package configfile
 
 import (
 	"bytes"
@@ -7,10 +8,22 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
+func AbsolutePath(p string) (string, error) {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		p = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p, "~"), "/"))
+	}
+	return filepath.Abs(p)
+}
+
 // Resolve existing dotfile symlinks instead of replacing the links themselves.
-func managedPath(path string) (string, error) {
+func ManagedPath(path string) (string, error) {
 	p, err := filepath.EvalSymlinks(path)
 	if err == nil {
 		return p, nil
@@ -24,7 +37,7 @@ func managedPath(path string) (string, error) {
 		return "", err
 	}
 	if parent := filepath.Dir(path); parent != path {
-		dir, err := managedPath(parent)
+		dir, err := ManagedPath(parent)
 		if err != nil {
 			return "", err
 		}
@@ -33,7 +46,7 @@ func managedPath(path string) (string, error) {
 	return path, nil
 }
 
-func optionalFile(path string) ([]byte, error) {
+func ReadOptional(path string) ([]byte, error) {
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -42,7 +55,7 @@ func optionalFile(path string) ([]byte, error) {
 }
 
 // The lock name/protocol is shared with refresh-codex-models.mjs and the bot.
-func lockFiles(paths ...string) (func(), error) {
+func Lock(paths ...string) (func(), error) {
 	slices.Sort(paths)
 	var owned []string
 	release := func() {
@@ -68,7 +81,7 @@ func lockFiles(paths ...string) (func(), error) {
 	return release, nil
 }
 
-func privateTemp(target, pattern string, data []byte) (string, error) {
+func PrivateTemp(target, pattern string, data []byte) (string, error) {
 	f, err := os.CreateTemp(filepath.Dir(target), filepath.Base(target)+pattern)
 	if err != nil {
 		return "", err
@@ -84,16 +97,16 @@ func privateTemp(target, pattern string, data []byte) (string, error) {
 	return f.Name(), nil
 }
 
-type change struct {
-	path          string
-	before, after []byte
-	backup        string
+type Change struct {
+	Path          string
+	Before, After []byte
+	Backup        string
 }
 
-func (c *change) changed() bool { return !bytes.Equal(c.before, c.after) }
+func (c *Change) Changed() bool { return !bytes.Equal(c.Before, c.After) }
 
 func replace(path string, expected, next []byte) error {
-	current, err := optionalFile(path)
+	current, err := ReadOptional(path)
 	if err != nil {
 		return err
 	}
@@ -103,7 +116,7 @@ func replace(path string, expected, next []byte) error {
 	if next == nil {
 		return os.Remove(path)
 	}
-	staged, err := privateTemp(path, ".*.tmp", next)
+	staged, err := PrivateTemp(path, ".*.tmp", next)
 	if err != nil {
 		return err
 	}
@@ -113,25 +126,25 @@ func replace(path string, expected, next []byte) error {
 
 // Called under the locks. If a later replacement fails, restore any file we
 // already changed, but never overwrite a concurrent external edit to do so.
-func commit(changes []*change, backups bool) error {
+func Commit(changes []*Change, backups bool) error {
 	for _, c := range changes {
-		if backups && c.changed() && c.before != nil {
-			p, err := privateTemp(c.path, ".bak.*", c.before)
+		if backups && c.Changed() && c.Before != nil {
+			p, err := PrivateTemp(c.Path, ".bak.*", c.Before)
 			if err != nil {
 				return err
 			}
-			c.backup = p
+			c.Backup = p
 		}
 	}
-	var done []*change
+	var done []*Change
 	for _, c := range changes {
-		if !c.changed() {
+		if !c.Changed() {
 			continue
 		}
-		if err := replace(c.path, c.before, c.after); err != nil {
+		if err := replace(c.Path, c.Before, c.After); err != nil {
 			for _, prev := range slices.Backward(done) {
-				if rollback := replace(prev.path, prev.after, prev.before); rollback != nil {
-					err = errors.Join(err, fmt.Errorf("could not roll back %s (backup: %s): %w", prev.path, prev.backup, rollback))
+				if rollback := replace(prev.Path, prev.After, prev.Before); rollback != nil {
+					err = errors.Join(err, fmt.Errorf("could not roll back %s (backup: %s): %w", prev.Path, prev.Backup, rollback))
 				}
 			}
 			return err

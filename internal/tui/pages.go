@@ -25,12 +25,24 @@ func back(label string) item {
 func form(title, note string, fields []field, submit func(*model, []string) tea.Cmd) page {
 	return page{title: title, note: note, fields: fields, values: make([]string, len(fields)), submit: submit}
 }
+func (m *model) previewChanges(title, note, applyHint string, args ...string) page {
+	preview := slices.Clone(args)
+	if !m.dry {
+		preview = append(preview, "--dry-run")
+	}
+	items := []item{run("Preview changes", "Validate without replacing live files.", preview...)}
+	if !m.dry {
+		items = append(items, run("Apply changes", applyHint, args...))
+	}
+	return menu(title, note, items...)
+}
 func (m *model) section(id string) page {
 	switch id {
 	case "home":
 		return menu("Start here", "Choose a tool. You can also run each workflow directly from your shell.",
 			goTo("WeChat publishing", "Convert articles and create drafts.", "wechat"),
 			goTo("Codex providers", "Switch provider or refresh the model catalog.", "codex"),
+			goTo("DeepSeek Harness", "Configure ZenMux or refresh its model list.", "dsh"),
 			goTo("Configuration", "Inspect settings and manage local preferences.", "settings"),
 			run("Build information", "Show the version and commit of this binary.", "--version"),
 		)
@@ -84,15 +96,18 @@ func (m *model) section(id string) page {
 		if slices.Contains(m.extra, "--full-access-preset") {
 			note = "Warning: applying disables sandbox and approvals. Switching back does not undo this."
 		}
-		preview := slices.Clone(args)
-		if !m.dry {
-			preview = append(preview, "--dry-run")
-		}
-		items := []item{run("Preview changes", "Validate without replacing live files.", preview...)}
-		if !m.dry {
-			items = append(items, run("Apply changes", "Write changes to the local Codex installation.", args...))
-		}
-		return menu(title, note, items...)
+		return m.previewChanges(title, note, "Write changes to the local Codex installation.", args...)
+	case "dsh":
+		return menu("DeepSeek Harness", "Manage ZenMux without changing your default model.",
+			goTo("Configure ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh-switch"),
+			goTo("Refresh ZenMux models", "Keep existing provider settings.", "dsh-refresh"),
+		)
+	case "dsh-switch":
+		return m.previewChanges("Configure ZenMux", "DeepSeek Harness will use ZENMUX_API_KEY at runtime.",
+			"Update the provider and its models in the profile patch.", "dsh", "switch", "zenmux")
+	case "dsh-refresh":
+		return m.previewChanges("Refresh ZenMux models", "Only the model list in the DeepSeek Harness profile will be replaced.",
+			"Replace the existing list, including manual model edits.", "dsh", "refresh", "zenmux")
 	case "settings":
 		return menu("Configuration", "Inspect effective settings. Credentials are redacted in the list.",
 			run("View settings", "Show merged settings, with secrets masked.", "config", "list"),

@@ -73,6 +73,38 @@ func TestDraftExplicitConfirmation(t *testing.T) {
 		t.Fatalf("args %v; %s", got, m.View().Content)
 	}
 }
+func TestDSHPreviewAndApply(t *testing.T) {
+	for _, tc := range []struct {
+		refresh, dry, apply bool
+		want                []string
+	}{
+		{false, false, false, []string{"dsh", "switch", "zenmux", "--dry-run"}},
+		{true, false, true, []string{"dsh", "refresh", "zenmux"}},
+		{true, true, false, []string{"dsh", "refresh", "zenmux"}}, // launch forwards the outer --dry-run
+	} {
+		var got []string
+		m := newModel(t.Context(), "dsh", nil, tc.dry, true, func(_ context.Context, args []string) (string, error) {
+			got = args
+			return "done", nil
+		})
+		if tc.refresh {
+			key(m, tea.KeyDown)
+		}
+		key(m, tea.KeyEnter)
+		if m.items[m.cursor].label != "Preview changes" || (tc.dry && len(m.items) != 1) {
+			t.Fatal("unsafe default")
+		}
+		if tc.apply {
+			key(m, tea.KeyDown)
+		}
+		cmd := key(m, tea.KeyEnter)
+		m.Update(cmd())
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("got %v, want %v", got, tc.want)
+		}
+	}
+}
+
 func TestCodexPreviewAndCancellation(t *testing.T) {
 	for _, dry := range []bool{false, true} {
 		m := newModel(context.Background(), "switch", nil, dry, true, func(ctx context.Context, args []string) (string, error) {

@@ -14,6 +14,7 @@ import (
 func TestOutputModes(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("CODEX_HOME", t.TempDir())
+	patch := filepath.Join(t.TempDir(), "missing patch.yml")
 	t.Setenv("WECHAT_APP_SECRET", "do-not-leak-this-secret")
 	for _, tc := range []struct {
 		args []string
@@ -26,6 +27,15 @@ func TestOutputModes(t *testing.T) {
 		{[]string{"convert", "-"}, 0, true, "html"}, {[]string{"--text", "convert", "-"}, 0, false, "Converted Markdown"}, {[]string{"wechat", "convert", "--stdin", "--pretty"}, 0, true, "html"},
 		{[]string{"draft", "file.md"}, 1, true, "required flag"}, {[]string{"wechat", "post", "file.md"}, 1, true, "required flag"},
 		{[]string{"--text", "unknown"}, 1, false, "unknown command"}, {[]string{"codex", "switch", "openai", "--dry-run"}, 1, true, "FILE_NOT_FOUND"}, {[]string{"tui", "--json"}, 1, true, "interactive terminal"}, {[]string{"codex", "--json"}, 1, true, "interactive terminal"},
+		{[]string{"dsh", "--json"}, 1, true, "interactive terminal"},
+		{[]string{"dsh", "switch"}, 1, true, "interactive terminal"},
+		{[]string{"dsh", "refresh-models"}, 1, true, "interactive terminal"},
+		{[]string{"dsh", "refresh", "--patch-file", patch}, 1, true, "dsh switch zenmux"},
+		{[]string{"--text", "deepseek-harness", "refresh-models", "zenmux", "--patch-file", patch}, 1, false, "dsh switch zenmux"},
+		{[]string{"dsh", "switch", "openai"}, 1, true, "INVALID_INPUT"},
+		{[]string{"dsh", "refresh", "zenmux", "extra"}, 1, true, "INVALID_INPUT"},
+		{[]string{"dsh", "auth", "zenmux", "--patch-file="}, 1, true, "needs a path"},
+		{[]string{"dsh", "switch", "zenmux", "--patch-file", "--dry-run"}, 1, true, "needs a path"},
 		{[]string{"--text", "--json", "config", "list"}, 1, true, "none of the others"},
 	} {
 		t.Run(strings.Join(tc.args, " "), func(t *testing.T) {

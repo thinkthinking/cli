@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/pelletier/go-toml/v2"
+	"github.com/thinkthinking/cli/internal/core/configfile"
 )
 
 const rawFixture = `{"data":[
@@ -251,7 +252,7 @@ func TestAccountLockAfterRefreshAndRollback(t *testing.T) {
 	auth := filepath.Join(home, "auth.json")
 	writeFixture(t, auth, "original")
 	writeFixture(t, config, "external edit")
-	if err := commit([]*change{{path: auth, before: []byte("original"), after: []byte("restored")}, {path: config, before: []byte("stale"), after: []byte("new")}}, true); err == nil {
+	if err := configfile.Commit([]*configfile.Change{{Path: auth, Before: []byte("original"), After: []byte("restored")}, {Path: config, Before: []byte("stale"), After: []byte("new")}}, true); err == nil {
 		t.Fatal("expected conflict")
 	}
 	if readFixture(t, config) != "external edit" || readFixture(t, auth) != "original" {

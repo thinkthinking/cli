@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Configure ZenMux for DeepSeek Harness with `dsh switch zenmux` or refresh its model list with `dsh refresh`. Both operations support `--dry-run` and the terminal workspace.
+
 ## 0.2.0 · 2026-12-09
 
 - Launch `thinkthinking` in a terminal for the English Bubble Tea workspace. Navigate with the arrow keys, complete article forms, review changes, and scroll results.

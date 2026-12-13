@@ -61,6 +61,10 @@ def main():
         trace = session(binary, env, ['codex', 'auth', '--dry-run'], [(None, b'Switch provider'),
             (b'\r', b'Preview changes'), (b'\r', b'no live files changed'), (b'q', b'\x1b[?1049l')])
         assert b'fixture-secret' not in trace and not Path(home, 'auth.json').exists()
+        # Enter the DSH preview without network access or a live profile.
+        trace = session(binary, env, ['dsh', '--dry-run'], [(None, b'Configure ZenMux'),
+            (b'\r', b'Preview changes'), (b'q', b'\x1b[?1049l')])
+        assert b'Apply changes' not in trace and not Path(home, '.dsh').exists()
     print('Terminal smoke tests passed.')
 
 

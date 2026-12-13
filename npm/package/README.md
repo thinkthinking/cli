@@ -1,12 +1,14 @@
 # @thinkthinking/cli
 
-An interactive terminal workspace and scriptable CLI for WeChat publishing and Codex providers. For a standalone binary without Node.js, use the [curl installer](https://github.com/thinkthinking/cli#install-and-update).
+An interactive terminal workspace and scriptable CLI for WeChat publishing, Codex and DeepSeek Harness. For a standalone binary without Node.js, use the [curl installer](https://github.com/thinkthinking/cli#install-and-update).
 
 ```bash
 npm install -g @thinkthinking/cli
 thinkthinking                             # English keyboard-driven workspace
 thinkthinking convert article.md --preview
 thinkthinking codex switch openai --dry-run
+thinkthinking dsh switch zenmux --dry-run
+thinkthinking dsh refresh                # refresh an existing ZenMux provider
 thinkthinking --json config list          # stable machine-readable output
 ```
 

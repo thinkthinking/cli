@@ -38,16 +38,20 @@ func (o *options) writer(out, diag io.Writer, command string) output.OutputWrite
 }
 func NewRootCmd() *cobra.Command { return newRoot(&options{}) }
 func newRoot(o *options) *cobra.Command {
-	root := &cobra.Command{Use: "thinkthinking", Short: "Local tools for WeChat publishing and Codex providers", Long: `Convert articles, create WeChat drafts, and manage your Codex provider.
+	root := &cobra.Command{Use: "thinkthinking", Short: "Local tools for WeChat, Codex and DeepSeek Harness", Long: `Convert articles, create WeChat drafts, and manage providers for Codex and DeepSeek Harness.
 
 Run without arguments in a terminal for the interactive workspace.
 Direct commands print readable results. Pipe stdout or pass --json for automation.`, Example: `  thinkthinking
   thinkthinking convert article.md --preview
   thinkthinking codex switch openai --dry-run
+  thinkthinking dsh switch zenmux --dry-run
   thinkthinking --json config list`, SilenceErrors: true, SilenceUsage: true, Args: cobra.NoArgs,
 		PersistentPreRun: func(cmd *cobra.Command, args []string) {
 			c := app.New(app.Options{ConfigPath: o.config, Pretty: o.pretty, Quiet: o.quiet, Verbose: o.verbose, Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr()})
 			name := cmd.Name()
+			if cmd.HasParent() && cmd.Parent().Name() == "dsh" {
+				name = "dsh"
+			}
 			if o.version {
 				name = "version"
 			}
@@ -83,11 +87,11 @@ Direct commands print readable results. Pipe stdout or pass --json for automatio
 	root.Flags().BoolVarP(&o.version, "version", "v", false, "Show build information")
 	directDraft := newWeChatPostCmd()
 	directDraft.Use = "draft <file>"
-	root.AddCommand(newInitCmd(), newConfigCmd(o), newWeChatCmd(o), newCodexCmd(o), newWeChatConvertCmd(), directDraft, &cobra.Command{Use: "tui", Short: "Open the interactive workspace", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "home", nil) }})
+	root.AddCommand(newInitCmd(), newConfigCmd(o), newWeChatCmd(o), newCodexCmd(o), newDSHCmd(o), newWeChatConvertCmd(), directDraft, &cobra.Command{Use: "tui", Short: "Open the interactive workspace", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "home", nil) }})
 	root.AddGroup(&cobra.Group{ID: "work", Title: "Workflows:"}, &cobra.Group{ID: "manage", Title: "Configuration and tools:"})
 	for _, cmd := range root.Commands() {
 		switch cmd.Name() {
-		case "tui", "convert", "draft", "codex":
+		case "tui", "convert", "draft", "codex", "dsh":
 			cmd.GroupID = "work"
 		default:
 			cmd.GroupID = "manage"

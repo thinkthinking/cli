@@ -5,13 +5,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
+	"github.com/thinkthinking/cli/internal/core/configfile"
 )
 
 type setting struct {
@@ -54,7 +53,7 @@ func accountConfig(src []byte, account, catalogPath string, fullAccess bool) ([]
 		}
 		remove["model_provider"] = current["model_provider"] == "zenmux"
 		if v, ok := current["model_catalog_json"].(string); ok {
-			p, err := absolutePath(v)
+			p, err := configfile.AbsolutePath(v)
 			remove["model_catalog_json"] = err == nil && p == filepath.Clean(catalogPath)
 		}
 	}
@@ -137,15 +136,4 @@ func accountConfig(src []byte, account, catalogPath string, fullAccess bool) ([]
 		return []byte{}, nil
 	}
 	return out.Bytes(), nil
-}
-
-func absolutePath(p string) (string, error) {
-	if p == "~" || strings.HasPrefix(p, "~/") {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		p = filepath.Join(home, strings.TrimPrefix(strings.TrimPrefix(p, "~"), "/"))
-	}
-	return filepath.Abs(p)
 }
