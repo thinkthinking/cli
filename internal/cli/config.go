@@ -52,9 +52,10 @@ func newConfigPathCmd() *cobra.Command {
 // newConfigGetCmd 读取单个配置项。
 func newConfigGetCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "get <key>",
-		Short: "Read a setting by dotted key",
-		Args:  cobra.ExactArgs(1),
+		Use:               "get <key>",
+		Short:             "Read a setting by dotted key",
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: completeConfigKey,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := strings.TrimSpace(args[0])
 			if key == "" {
@@ -77,9 +78,10 @@ func newConfigGetCmd() *cobra.Command {
 func newConfigSetCmd() *cobra.Command {
 	var local bool
 	cmd := &cobra.Command{
-		Use:   "set <key> <value>",
-		Short: "Write a setting by dotted key",
-		Args:  cobra.ExactArgs(2),
+		Use:               "set <key> <value>",
+		Short:             "Write a setting by dotted key",
+		Args:              cobra.ExactArgs(2),
+		ValidArgsFunction: completeConfigKey,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := strings.TrimSpace(args[0])
 			value := args[1]

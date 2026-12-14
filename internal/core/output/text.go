@@ -124,6 +124,82 @@ func (w *textWriter) Success(value any) error {
 		success("Codex operation complete")
 	case "dsh":
 		success("DeepSeek Harness operation complete")
+	case "codex-status":
+		fmt.Fprintln(&b, p.paint(iris, "Codex status · local configuration"))
+	case "dsh-status":
+		fmt.Fprintln(&b, p.paint(iris, "DeepSeek Harness status · local configuration"))
+	case "doctor":
+		fmt.Fprintf(&b, "%s · %s %s · %v warning(s)\n", p.paint(iris, "Diagnostics"), Printable(fmt.Sprint(m["platform"])), Printable(fmt.Sprint(m["version"])), m["warnings"])
+		checks, _ := m["checks"].([]any)
+		for _, raw := range checks {
+			check, _ := raw.(map[string]any)
+			kind, color := "·", gray
+			switch check["status"] {
+			case "ok":
+				kind, color = "✓", mint
+			case "warning":
+				kind, color = "!", coral
+			}
+			fmt.Fprintf(&b, "  %s %-15s %s", p.paint(color, kind), Printable(fmt.Sprint(check["name"])), Printable(fmt.Sprint(check["message"])))
+			if check["version"] != nil {
+				fmt.Fprintf(&b, " (%s)", Printable(fmt.Sprint(check["version"])))
+			}
+			if check["path"] != nil {
+				fmt.Fprintf(&b, " · %s", Printable(fmt.Sprint(check["path"])))
+			}
+			b.WriteByte('\n')
+		}
+		m = map[string]any{"path_entries": m["path_entries"], "loaded_config_files": m["loaded_config_files"]}
+	case "uninstall":
+		if m["status"] == "uninstalled" {
+			success("Uninstalled thinkthinking · kept configuration and skills")
+		} else {
+			fmt.Fprintln(&b, p.paint(iris, "Uninstall · no files removed"))
+		}
+		delete(m, "status")
+	case "skills-installed":
+		fmt.Fprintln(&b, p.paint(iris, "Installed skills"))
+		scopes, _ := m["scopes"].([]any)
+		for _, raw := range scopes {
+			scope, _ := raw.(map[string]any)
+			skills, _ := scope["skills"].([]any)
+			fmt.Fprintf(&b, "  %s · %d · %s\n", p.paint(iris, Printable(fmt.Sprint(scope["scope"]))), len(skills), Printable(fmt.Sprint(scope["path"])))
+			for _, raw := range skills {
+				skill, _ := raw.(map[string]any)
+				metadata := "untracked"
+				if skill["tracked"] == true {
+					metadata = "tracked"
+				}
+				fmt.Fprintf(&b, "    %-28s %s · Claude Code: %s\n", Printable(fmt.Sprint(skill["name"])), metadata, Printable(fmt.Sprint(skill["claude_state"])))
+			}
+		}
+		m = nil
+	case "skills-update", "skills-remove":
+		switch m["status"] {
+		case "preview":
+			fmt.Fprintln(&b, p.paint(iris, "Skill maintenance preview · no files changed"))
+		case "refreshed":
+			success("Skills refreshed from their recorded sources")
+		case "removed":
+			success("Skills removed")
+		}
+		delete(m, "status")
+	case "upgrade":
+		current := Printable(fmt.Sprint(m["current_version"]))
+		latest := Printable(fmt.Sprint(m["latest_version"]))
+		switch m["status"] {
+		case "upgraded":
+			success(fmt.Sprintf("Upgraded thinkthinking %s → %s", current, latest))
+		case "update_available":
+			fmt.Fprintf(&b, "Update available: %s → %s\n", current, latest)
+		case "up_to_date":
+			success("thinkthinking is up to date · " + current)
+		case "newer_than_latest":
+			fmt.Fprintf(&b, "thinkthinking %s is newer than the latest stable release (%s)\n", current, latest)
+		}
+		delete(m, "status")
+		delete(m, "current_version")
+		delete(m, "latest_version")
 	case "skills":
 		if groups, ok := m["groups"].([]any); ok {
 			p.skillsList(&b, groups, m["origin"])

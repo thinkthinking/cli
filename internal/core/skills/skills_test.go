@@ -53,6 +53,43 @@ func TestLiveCatalogAndFallback(t *testing.T) {
 	}
 }
 
+func TestBundledPlatformSkills(t *testing.T) {
+	c, err := parse(bundled, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted := map[string]map[string]string{
+		"Cloudflare": {
+			"void":       "https://github.com/voidzero-dev/void",
+			"cloudflare": "https://github.com/cloudflare/skills",
+		},
+		"Vercel": {
+			"vercel-react-best-practices": "https://github.com/vercel-labs/agent-skills",
+			"web-design-guidelines":       "https://github.com/vercel-labs/agent-skills",
+		},
+	}
+	for _, group := range c.Groups {
+		entries := wanted[group.Name]
+		for _, entry := range group.Skills {
+			if source, ok := entries[entry.Name]; ok {
+				if source != entry.Source || entry.Bundle {
+					t.Fatalf("unexpected entry: %+v", entry)
+				}
+				plan, err := c.Prepare(t.Context(), []string{entry.Name})
+				if err != nil || len(plan.Targets) != 1 || !slices.Equal(plan.Targets[0].Members, []string{entry.Name}) {
+					t.Fatalf("unexpected plan: %+v, %v", plan, err)
+				}
+				delete(entries, entry.Name)
+			}
+		}
+	}
+	for group, entries := range wanted {
+		if len(entries) != 0 {
+			t.Errorf("missing %s entries: %v", group, entries)
+		}
+	}
+}
+
 func TestRejectInvalidEntries(t *testing.T) {
 	for _, raw := range []string{
 		`{"name":"a","source":"--global"}`, `{"name":"--help","source":"owner/repo"}`,

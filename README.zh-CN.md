@@ -48,6 +48,15 @@ export PATH="$HOME/.local/bin:$PATH"
 ### 更新
 
 ```bash
+thinkthinking upgrade --check  # 只检查版本，不安装
+thinkthinking upgrade          # 原地更新当前运行的原生二进制
+```
+
+`upgrade` 适用于 macOS / Linux 原生安装，也支持自定义安装路径。它会校验 GitHub Release 归档的 SHA-256，并检查新二进制的版本，通过后才原子替换。不降级，也不会修改用户配置。需要机器可读结果时，可用 `thinkthinking upgrade --check --json`。
+
+如果当前版本还没有 `upgrade` 命令，先用安装脚本更新一次：
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/install.sh | bash -s -- --update
 ```
 
@@ -61,7 +70,7 @@ curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/in
 
 需要固定版本时，在 `bash` 前设置 `THINKTHINKING_VERSION`（例如 `THINKTHINKING_VERSION=v0.1.5 bash`）。
 
-**其他平台与已有安装**：原生 Windows（x86-64）可到 [GitHub Releases](https://github.com/thinkthinking/cli/releases) 下载对应的 `.zip`。已通过 [npm](https://www.npmjs.com/package/@thinkthinking/cli) 安装的用户可继续使用原来的发布渠道；`--update` 只更新脚本安装的二进制，不接管包管理器入口。
+**其他平台与已有安装**：原生 Windows（x86-64）可到 [GitHub Releases](https://github.com/thinkthinking/cli/releases) 下载对应的 `.zip`。通过 [npm](https://www.npmjs.com/package/@thinkthinking/cli) 等包管理器安装时，请继续用原包管理器更新（npm：`npm install -g @thinkthinking/cli@latest`）。原生更新命令和安装脚本都不会接管包管理器安装。
 
 ---
 
@@ -119,20 +128,37 @@ thinkthinking draft article.md \
 | `thinkthinking codex` | 在终端逐级选择操作、供应商 |
 | `thinkthinking codex switch zenmux\|openai` | 切换 Codex 的供应商配置，不执行登录 |
 | `thinkthinking codex refresh` | 只更新 ZenMux 模型列表，不切换供应商 |
+| `thinkthinking codex status` | 查看本地供应商、模型目录和认证文件是否存在 |
 | `thinkthinking dsh` | 打开 DeepSeek Harness 工作台 |
 | `thinkthinking dsh switch zenmux` | 配置 ZenMux 并同步模型，不切换默认模型 |
 | `thinkthinking dsh refresh` | 仅更新已有 ZenMux 供应商的模型列表 |
+| `thinkthinking dsh status [--patch-file <文件>]` | 查看本地补丁中的 ZenMux 配置和模型数量 |
 | `thinkthinking skills` | 交互式多选技能并确认安装范围 |
 | `thinkthinking skills list` | 读取当前技能清单，不执行安装 |
 | `thinkthinking skills install --scope project\|global <名称...>` | 指定名称直接安装，全部安装用 `--all` 代替名称 |
+| `thinkthinking skills installed [--scope project\|global]` | 查看已装技能和 Claude Code 链接，默认列出两种范围 |
+| `thinkthinking skills update --scope project\|global <名称...>` | 从记录的来源刷新指定技能，`--dry-run` 可预览 |
+| `thinkthinking skills remove --scope project\|global <名称...>` | 默认预览；加 `--yes` 确认移除 |
+| `thinkthinking doctor` | 检查 CLI 安装、PATH、本地配置和依赖 |
+| `thinkthinking completion <shell>` | 生成 Bash、Zsh、Fish 或 PowerShell 补全脚本 |
+| `thinkthinking upgrade [--check]` | 更新原生 CLI，或只检查版本 |
+| `thinkthinking uninstall [--yes]` | 预览卸载；加 `--yes` 只删除当前原生二进制 |
 
 全局 flags：`--text` `--json` `--config` `--pretty` `--quiet` `--no-color` `--trace-id` `--verbose`。
 
 > 提示：Agent 可对任意命令加 `-h` 查看完整用法与示例，例如 `thinkthinking wechat -h`、`thinkthinking draft -h`。
 
+### 诊断、补全和卸载
+
+`thinkthinking doctor` 只读、不联网：显示当前二进制和 PATH 中的其他入口，检查 Node/npm/npx/Git 及本地配置，不输出密钥。`codex status` 读取根配置（不判断 profile 覆盖或进程实际状态），`dsh status` 读取指定的补丁文件；两者只报告凭证或认证文件是否存在，不验证有效性。
+
+使用 Zsh 时，运行 `thinkthinking completion zsh --help` 查看如何启用补全；也可把 `zsh` 换成 `bash`、`fish` 或 `powershell`。启用后可补全技能名、范围、供应商、配置键、主题和常用文件参数。按 Tab 不会联网查询技能目录，而是使用内置快照或你指定的本地清单文件。
+
+运行 `thinkthinking uninstall` 先确认二进制路径；macOS / Linux 原生安装加 `--yes` 才会删除。配置、Skills 和 shell 设置都会保留。npm 安装请用 `npm uninstall -g @thinkthinking/cli`（或原包管理器的等价命令）；Windows 原生版请在退出程序后手动删除二进制。
+
 ### 安装 Skills
 
-进入 **Install skills** 或运行 `thinkthinking skills`。清单按 thinkthinking、zenmux、UI Design 分组，默认全选。绿色实心圆 ● 表示选中，空心圆 ○ 表示未选中。↑/↓ 移动，**空格**切换单项，**a** 全选或清空，**r** 重新加载，**Enter** 继续。
+进入 **Install skills** 或运行 `thinkthinking skills`。清单按 thinkthinking、zenmux、Cloudflare、Vercel、UI Design 分组，默认全选。绿色实心圆 ● 表示选中，空心圆 ○ 表示未选中。↑/↓ 移动，**空格**切换单项，**a** 全选或清空，**r** 重新加载，**Enter** 继续。
 
 1. 选择 **Current project**（当前工作目录下的 `.agents/skills/`）或 **Global**（`~/.agents/skills/`）。
 2. 核对两个安装路径、技能来源和整包展开后的数量，按 Tab 查看整包明细，确认后按 Enter 安装。Esc 返回；安装中按 Esc 停止，已完成的安装会保留。
@@ -150,11 +176,25 @@ thinkthinking draft article.md \
 thinkthinking skills list
 thinkthinking skills install --scope project vibe-writing frontend-design
 thinkthinking skills install --scope global zenmux-context
+thinkthinking skills install --scope project void cloudflare
+thinkthinking skills install --scope project vercel-react-best-practices web-design-guidelines
 ```
 
 **维护清单无需发版**：修改 [catalog.json](internal/core/skills/catalog.json) 并推送到 `master`。每次打开模块都会请求 GitHub 最新版本；GitHub 不可用时会标明正在使用内置快照。可用 `THINKTHINKING_SKILLS_CATALOG` 指定本地 JSON 或 HTTPS 地址进行测试。
 
 清单中的 `name` 是唯一技能名，`source` 是 GitHub `owner/repo` 或 HTTPS 地址。提供 `/.well-known/agent-skills/index.json` 的站点可用 `"bundle": true` 声明整包。一个整包可能包含数十个技能；同名时以单独列出的来源为准，取消勾选的独立技能也不会从整包里装回来。
+
+### 管理已安装的 Skills
+
+```bash
+thinkthinking skills installed                       # 查看项目和全局技能
+thinkthinking skills update --scope project cloudflare --dry-run
+thinkthinking skills update --scope project cloudflare
+thinkthinking skills remove --scope project cloudflare        # 预览
+thinkthinking skills remove --scope project cloudflare --yes  # 确认移除
+```
+
+更新和移除都须指定范围及确切名称。`update` 按锁文件记录的 HTTPS 来源和 ref 刷新，不会改用当前目录清单里的新来源。未登记的技能、独立的 Claude Code 技能或冲突链接不会被改动；项目技能内容有本地改动或无法核验时也会拒绝操作。全局锁文件无法校验本地改动，更新或移除前请先备份定制内容。移除只处理指定的通用技能目录、对应的 Claude Code 链接和锁文件条目，不遍历其他 Agent 目录。
 
 ### 管理 Codex
 

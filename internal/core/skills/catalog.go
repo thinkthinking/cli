@@ -120,3 +120,22 @@ func readCatalog(r io.Reader, origin string) (Catalog, error) {
 	}
 	return parse(data, origin)
 }
+
+// ForCompletion never contacts the network. A local catalog override is safe
+// to read for a Tab press; remote catalogs use the embedded snapshot.
+func ForCompletion() (Catalog, error) {
+	path := os.Getenv("THINKTHINKING_SKILLS_CATALOG")
+	if path == "" || strings.Contains(path, "://") {
+		return parse(bundled, "Bundled snapshot")
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return parse(bundled, "Bundled snapshot")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return Catalog{}, err
+	}
+	defer f.Close()
+	return readCatalog(f, "Local file")
+}

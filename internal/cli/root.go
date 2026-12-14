@@ -52,12 +52,27 @@ Direct commands print readable results. Pipe stdout or pass --json for automatio
   thinkthinking codex switch openai
   thinkthinking dsh switch zenmux
   thinkthinking skills
+  thinkthinking doctor
+  thinkthinking upgrade --check
   thinkthinking --json config list`, SilenceErrors: true, SilenceUsage: true, Args: cobra.NoArgs,
 		PersistentPreRun: func(cmd *cobra.Command, args []string) {
 			c := app.New(app.Options{ConfigPath: o.config, Pretty: o.pretty, Quiet: o.quiet, Verbose: o.verbose, Stdout: cmd.OutOrStdout(), Stderr: cmd.ErrOrStderr()})
 			name := cmd.Name()
-			if cmd.HasParent() && (cmd.Parent().Name() == "dsh" || cmd.Parent().Name() == "skills") {
-				name = cmd.Parent().Name()
+			if cmd.HasParent() {
+				switch cmd.Parent().Name() {
+				case "dsh", "codex":
+					if name == "status" {
+						name = cmd.Parent().Name() + "-status"
+					} else if cmd.Parent().Name() == "dsh" {
+						name = "dsh"
+					}
+				case "skills":
+					if name == "list" || name == "install" {
+						name = "skills"
+					} else {
+						name = "skills-" + name
+					}
+				}
 			}
 			if o.version {
 				name = "version"
@@ -89,10 +104,11 @@ Direct commands print readable results. Pipe stdout or pass --json for automatio
 	f.BoolVar(&o.noColor, "no-color", false, "Disable color in terminal output and the workspace")
 	f.BoolVar(&o.verbose, "verbose", false, "Enable debug logging")
 	f.StringVar(&o.trace, "trace-id", "", "Caller trace ID (reserved)")
+	_ = root.MarkPersistentFlagFilename("config", "yaml", "yml")
 	root.MarkFlagsMutuallyExclusive("text", "json")
 	root.MarkFlagsMutuallyExclusive("text", "pretty")
 	root.Flags().BoolVarP(&o.version, "version", "v", false, "Show build information")
-	root.AddCommand(newInitCmd(), newConfigCmd(o), newWeChatCmd(o), newCodexCmd(o), newDSHCmd(o), newSkillsCmd(o), newConvertCmd(), newDraftCmd(), &cobra.Command{Use: "tui", Short: "Open the interactive workspace", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "home", nil) }})
+	root.AddCommand(newInitCmd(), newConfigCmd(o), newWeChatCmd(o), newCodexCmd(o), newDSHCmd(o), newSkillsCmd(o), newUpgradeCmd(o), newDoctorCmd(o), newUninstallCmd(), newConvertCmd(), newDraftCmd(), &cobra.Command{Use: "tui", Short: "Open the interactive workspace", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "home", nil) }})
 	root.AddGroup(&cobra.Group{ID: "work", Title: "Workflows:"}, &cobra.Group{ID: "manage", Title: "Configuration and tools:"})
 	for _, cmd := range root.Commands() {
 		switch cmd.Name() {

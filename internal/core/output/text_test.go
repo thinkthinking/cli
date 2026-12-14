@@ -19,6 +19,7 @@ func TestTerminalText(t *testing.T) {
 		{"switch", "Codex operation complete", map[string]any{"provider": "openai"}},
 		{"dsh", "DeepSeek Harness operation complete", map[string]any{"model_count": 17}},
 		{"skills", "Skills installed · 2", map[string]any{"path": "example", "installed": []string{"one", "two"}}},
+		{"upgrade", "Upgraded thinkthinking 1.0.0 → 1.1.0", map[string]any{"status": "upgraded", "current_version": "1.0.0", "latest_version": "1.1.0", "path": "example"}},
 	} {
 		t.Run(tc.cmd, func(t *testing.T) {
 			var out, diag, plain bytes.Buffer

@@ -13,6 +13,7 @@ const (
 	CodeWeChatAPI       = "WECHAT_API_ERROR"
 	CodeNetworkError    = "NETWORK_ERROR"
 	CodeInternalError   = "INTERNAL_ERROR"
+	CodeUpgradeError    = "UPGRADE_ERROR"
 	// CodePlatformNotSupported 表示当前操作系统不支持该能力（如 --copy 仅 macOS）。
 	CodePlatformNotSupported = "PLATFORM_NOT_SUPPORTED"
 )

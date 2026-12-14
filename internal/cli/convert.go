@@ -135,6 +135,8 @@ func newConvertCmd() *cobra.Command {
 	f := cmd.Flags()
 	f.StringVarP(&out, "output", "o", "", "Write HTML to this file")
 	f.StringVarP(&theme, "theme", "t", "", "Select a theme")
+	_ = cmd.RegisterFlagCompletionFunc("theme", completeTheme)
+	_ = cmd.MarkFlagFilename("output", "html", "htm")
 	f.BoolVar(&noDark, "no-darkmode", false, "Disable dark-mode attributes")
 	f.BoolVar(&noFoot, "no-footnotes", false, "Keep external links inline")
 	f.BoolVar(&noCont, "no-containers", false, "Disable ::: container blocks")

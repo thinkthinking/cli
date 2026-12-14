@@ -1,7 +1,9 @@
 package skills
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -79,6 +81,19 @@ func (b *tail) Write(p []byte) (int, error) {
 // Run is intentionally sequential: skills updates the same lock file for
 // every source. Both interfaces consume one target at a time for progress.
 func (r *Report) Run(ctx context.Context, t Target) {
+	r.run(ctx, t, false)
+}
+
+type installJSON struct{ bytes.Buffer }
+
+func (b *installJSON) Write(p []byte) (int, error) {
+	if b.Len()+len(p) > 512<<10 {
+		return 0, errors.New("skill installer response too large")
+	}
+	return b.Buffer.Write(p)
+}
+
+func (r *Report) run(ctx context.Context, t Target, confirmResult bool) {
 	if len(t.Members) == 0 {
 		r.Failed = append(r.Failed, t.Name+": no skills selected")
 		return
@@ -111,19 +126,38 @@ func (r *Report) Run(ctx context.Context, t Target) {
 		return
 	}
 	defer os.RemoveAll(prefix)
-	cmd := npxCommand(ctx, append([]string{"--prefix", prefix}, t.args(r.Scope)...))
+	args := append([]string{"--prefix", prefix}, t.args(r.Scope)...)
+	if confirmResult {
+		// Insert the flag before the final --skill selector list.
+		pos := len(args) - len(t.Members) - 1
+		args = append(append(append([]string{}, args[:pos]...), "--json"), args[pos:]...)
+	}
+	cmd := npxCommand(ctx, args)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Env = append(os.Environ(), "NO_COLOR=1", "GIT_TERMINAL_PROMPT=0", "DISABLE_TELEMETRY=1", "npm_config_update_notifier=false")
 	var log tail
+	var verified installJSON
 	cmd.Stdout, cmd.Stderr = &log, &log
+	if confirmResult {
+		cmd.Stdout = &verified
+	}
 	if err := cmd.Run(); err != nil {
 		detail := strings.Join(strings.Fields(output.Printable(ansi.Strip(string(log)))), " ")
 		if ctx.Err() != nil {
 			err = ctx.Err()
 			detail = ""
+		} else if confirmResult {
+			detail = "pinned skills installer did not complete the update"
 		}
 		r.Failed = append(r.Failed, fmt.Sprintf("%s: %v %s", t.Name, err, ansi.TruncateLeft(detail, max(0, ansi.StringWidth(detail)-320), "…")))
 		return
+	}
+	if confirmResult {
+		var results []struct{ Name, Status string }
+		if json.Unmarshal(verified.Bytes(), &results) != nil || len(results) != 1 || results[0].Name != t.Name || results[0].Status != "installed" {
+			r.Failed = append(r.Failed, t.Name+": skills installer did not confirm updating this skill")
+			return
+		}
 	}
 	// URL bundles can match only a subset and still exit zero.
 	for _, name := range t.Members {

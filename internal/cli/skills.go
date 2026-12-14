@@ -11,9 +11,10 @@ import (
 )
 
 func newSkillsCmd(o *options) *cobra.Command {
-	cmd := &cobra.Command{Use: "skills", Short: "Choose and install agent skills", Args: cobra.NoArgs,
+	cmd := &cobra.Command{Use: "skills", Short: "Browse, install and maintain agent skills", Args: cobra.NoArgs,
 		Example: `  thinkthinking skills
   thinkthinking skills list
+  thinkthinking skills installed
   thinkthinking skills install --scope project vibe-writing frontend-design`,
 		RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "skills", nil) },
 	}
@@ -26,7 +27,7 @@ func newSkillsCmd(o *options) *cobra.Command {
 	}}
 	var scope string
 	var all bool
-	install := &cobra.Command{Use: "install [name...]", Short: "Install universal skills and link them to Claude Code", RunE: func(cmd *cobra.Command, args []string) error {
+	install := &cobra.Command{Use: "install [name...]", Short: "Install universal skills and link them to Claude Code", ValidArgsFunction: completeCatalogSkills, RunE: func(cmd *cobra.Command, args []string) error {
 		if all == (len(args) > 0) || (scope != skills.Project && scope != skills.Global) {
 			return output.New(output.CodeInvalidInput, "specify --scope project|global and either skill names or --all")
 		}
@@ -73,8 +74,8 @@ func newSkillsCmd(o *options) *cobra.Command {
 		}
 		return services(cmd).Output.Success(report)
 	}}
-	install.Flags().StringVar(&scope, "scope", "", "Destination: project or global")
+	addScopeFlag(install, &scope, "Destination: project or global")
 	install.Flags().BoolVar(&all, "all", false, "Install all catalog entries, including bundles")
-	cmd.AddCommand(list, install)
+	cmd.AddCommand(list, install, newInstalledSkillsCmd(), newSkillMaintenanceCmd(o, true), newSkillMaintenanceCmd(o, false))
 	return cmd
 }

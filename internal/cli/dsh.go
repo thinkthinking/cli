@@ -41,10 +41,12 @@ func newDSHCmd(o *options) *cobra.Command {
 		Use: "dsh", Short: "Manage ZenMux models for DeepSeek Harness",
 		Example: `  thinkthinking dsh
   thinkthinking dsh switch zenmux
-  thinkthinking dsh refresh`,
+  thinkthinking dsh refresh
+  thinkthinking dsh status`,
 		Args: cobra.NoArgs, RunE: run,
 	}
 	cmd.PersistentFlags().StringVar(&opts.PatchFile, "patch-file", dsh.DefaultPatch, "DeepSeek Harness profile patch")
+	_ = cmd.MarkPersistentFlagFilename("patch-file", "yaml", "yml")
 	valid := cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs)
 	cmd.AddCommand(&cobra.Command{
 		Use: "switch [zenmux]", Short: "Configure ZenMux and refresh models without changing the default model",
@@ -54,6 +56,19 @@ needs ZENMUX_API_KEY at runtime. Only the key reference is saved.`,
 	}, &cobra.Command{
 		Use: "refresh", Short: "Replace only the model list of an existing ZenMux provider",
 		Args: cobra.NoArgs, RunE: run,
+	}, &cobra.Command{
+		Use: "status", Short: "Inspect the ZenMux route in the local Harness profile patch", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			path := strings.TrimSpace(opts.PatchFile)
+			if path == "" || strings.HasPrefix(path, "-") {
+				return output.New(output.CodeInvalidInput, "--patch-file needs a path; prefix filenames starting with '-' with ./")
+			}
+			result, err := services(cmd).DSH.Status(path)
+			if err != nil {
+				return output.Wrap(err, output.CodeConfigError)
+			}
+			return services(cmd).Output.Success(result)
+		},
 	})
 	return cmd
 }

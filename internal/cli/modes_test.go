@@ -26,6 +26,7 @@ func TestOutputModes(t *testing.T) {
 		{[]string{"--text", "config", "list"}, 0, false, "Configuration"}, {[]string{"--json", "config", "list"}, 0, true, "wechat"},
 		{[]string{"convert", "-"}, 0, true, "html"}, {[]string{"--text", "convert", "-"}, 0, false, "Converted Markdown"}, {[]string{"convert", "-", "--pretty"}, 0, true, "html"},
 		{[]string{"draft", "file.md"}, 1, true, "required flag"}, {[]string{"wechat", "--json"}, 1, true, "interactive terminal"},
+		{[]string{"upgrade", "unexpected"}, 1, true, "INVALID_INPUT"},
 		{[]string{"--text", "unknown"}, 1, false, "unknown command"}, {[]string{"codex", "switch", "openai"}, 1, true, "FILE_NOT_FOUND"}, {[]string{"tui", "--json"}, 1, true, "interactive terminal"}, {[]string{"codex", "--json"}, 1, true, "interactive terminal"},
 		{[]string{"dsh", "switch", "zenmux", "--dry-run", "--patch-file", patch}, 1, true, "unknown flag"},
 		{[]string{"dsh", "--json"}, 1, true, "interactive terminal"},

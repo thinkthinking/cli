@@ -38,6 +38,15 @@ export PATH="$HOME/.local/bin:$PATH"
 ### Update
 
 ```bash
+thinkthinking upgrade --check  # Compare versions without installing
+thinkthinking upgrade          # Update the running native binary in place
+```
+
+`upgrade` supports native macOS and Linux installs, including custom installation paths. It verifies the GitHub Release archive's SHA-256 and checks the new binary's version before atomically replacing the old one. It does not downgrade or change your configuration. For JSON output, use `thinkthinking upgrade --check --json`.
+
+If your installed release does not have the `upgrade` command yet, update once with the shell installer:
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/install.sh | bash -s -- --update
 ```
 
@@ -51,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/in
 
 To pin a release, set `THINKTHINKING_VERSION` before `bash` (for example, `THINKTHINKING_VERSION=v0.1.5 bash`).
 
-**Other platforms and existing installs:** On native Windows (x86-64), download the matching `.zip` from [GitHub Releases](https://github.com/thinkthinking/cli/releases). Existing [npm](https://www.npmjs.com/package/@thinkthinking/cli) users can keep using that distribution channel. The shell updater does not take over package-managed entry points.
+**Other platforms and existing installs:** On native Windows (x86-64), download the matching `.zip` from [GitHub Releases](https://github.com/thinkthinking/cli/releases). Existing [npm](https://www.npmjs.com/package/@thinkthinking/cli) users should use their original package manager (for npm: `npm install -g @thinkthinking/cli@latest`). The native updaters do not take over package-managed installs.
 
 ## Choose your interface
 
@@ -107,14 +116,31 @@ thinkthinking draft article.md \
 | `thinkthinking codex` | Choose an operation and provider interactively |
 | `thinkthinking codex switch zenmux\|openai` | Switch Codex provider configuration without logging in |
 | `thinkthinking codex refresh` | Refresh the ZenMux catalog without switching providers |
+| `thinkthinking codex status` | Inspect the root provider, catalog, and auth file presence |
 | `thinkthinking dsh` | Open the DeepSeek Harness workspace |
 | `thinkthinking dsh switch zenmux` | Configure ZenMux and sync models without changing the default model |
 | `thinkthinking dsh refresh` | Refresh only the existing ZenMux model list |
+| `thinkthinking dsh status [--patch-file <file>]` | Inspect the local ZenMux route and model list |
 | `thinkthinking skills` | Select skills, review sources and choose where to install |
 | `thinkthinking skills list` | Read the current catalog without installing |
 | `thinkthinking skills install --scope project\|global <name...>` | Install named entries; use `--all` instead of names for the entire catalog |
+| `thinkthinking skills installed [--scope project\|global]` | Inspect installed skills and Claude Code links (both scopes by default) |
+| `thinkthinking skills update --scope project\|global <name...>` | Refresh named skills from their recorded sources; add `--dry-run` to preview |
+| `thinkthinking skills remove --scope project\|global <name...>` | Preview removal; pass `--yes` to apply |
+| `thinkthinking doctor` | Diagnose the local installation, PATH, configuration and dependencies |
+| `thinkthinking completion <shell>` | Generate Bash, Zsh, Fish, or PowerShell completions |
+| `thinkthinking upgrade [--check]` | Update the native CLI, or only check for an update |
+| `thinkthinking uninstall [--yes]` | Preview native removal; pass `--yes` to remove only this binary |
 
 Global flags: `--json`, `--text`, `--config`, `--pretty`, `--quiet`, `--no-color`, `--trace-id`, `--verbose`. Run any command with `-h` for usage and examples.
+
+### Diagnostics, completion, and uninstall
+
+`thinkthinking doctor` is local and read-only. It reports the running binary, PATH alternatives, the Node/npm/npx/Git requirements for skills, and local config availability, without showing credentials or testing remote services. `codex status` reports the root config (not profile overrides or a running session); `dsh status` reads the selected patch. Both report credential or auth-file **presence** only.
+
+For Zsh, run `thinkthinking completion zsh --help` for setup instructions (substitute `bash`, `fish`, or `powershell` as needed). Completion includes skill names, scopes, providers, config keys, themes and common file flags. Tab completion doesn't fetch the skills catalog; it uses the bundled snapshot or an explicitly selected local catalog file.
+
+Run `thinkthinking uninstall` to see the executable path, then `thinkthinking uninstall --yes` to remove it on macOS or Linux. It does not remove configuration, skills, or shell settings. For npm installs use `npm uninstall -g @thinkthinking/cli` (or the equivalent in the package manager used for installation). For a downloaded Windows binary, close it and remove the executable manually.
 
 ### Install agent skills
 
@@ -124,9 +150,11 @@ Open **Install skills** or run `thinkthinking skills`. All entries start selecte
 thinkthinking skills list
 thinkthinking skills install --scope project vibe-writing frontend-design
 thinkthinking skills install --scope global zenmux-context
+thinkthinking skills install --scope project void cloudflare
+thinkthinking skills install --scope project vercel-react-best-practices web-design-guidelines
 ```
 
-The picker groups entries under **thinkthinking**, **zenmux** and **UI Design**. An entry marked `bundle` can install several skills. The review shows the expanded count. Individually listed skills take priority and are never added back through a bundle if deselected.
+The picker groups entries under **thinkthinking**, **zenmux**, **Cloudflare**, **Vercel**, and **UI Design**. An entry marked `bundle` can install several skills. The review shows the expanded count. Individually listed skills take priority and are never added back through a bundle if deselected.
 
 Installing skills requires Node.js ≥22.20, npm/npx and Git. Browsing the catalog does not. Both the picker and direct installs use `npx skills@1.10.1 add` with `--agent universal claude-code`. Each skill lives in `.agents/skills/<name>` and Claude Code links to it from `.claude/skills/<name>` (a directory junction on Windows). Global installs use your home directory; `CLAUDE_CONFIG_DIR` overrides the global `.claude` directory.
 
@@ -135,6 +163,18 @@ Direct installs skip the review. Only install trusted sources: existing universa
 Projects that require pnpm or another package manager need no `package.json` changes. The CLI gives `npx` a temporary `--prefix` while keeping the current working directory for project installs. To use a custom registry for the installer, set `npm_config_registry` or use your user-level npm configuration, not the project's `.npmrc`.
 
 **Edit the catalog without releasing the CLI:** update [catalog.json](internal/core/skills/catalog.json) on `master`. Each visit reads the GitHub raw file. If GitHub is unavailable, the interface identifies the embedded snapshot. For local testing, set `THINKTHINKING_SKILLS_CATALOG` to a JSON file or an HTTPS URL. Entries have a unique `name` and a `source` (GitHub `owner/repo` or HTTPS URL). Use `"bundle": true` for sites exposing `/.well-known/agent-skills/index.json`.
+
+### Maintain installed skills
+
+```bash
+thinkthinking skills installed                       # Show project and global installs
+thinkthinking skills update --scope project cloudflare --dry-run
+thinkthinking skills update --scope project cloudflare
+thinkthinking skills remove --scope project cloudflare        # Preview
+thinkthinking skills remove --scope project cloudflare --yes  # Apply
+```
+
+Update and removal take explicit skill names and scope. `update` reinstalls from the HTTPS source and ref recorded in the skills lock, not from the current catalog. Both commands refuse untracked skills and independent Claude Code copies or conflicting links. They also refuse locally edited or unverifiable project skills. The global lock cannot verify local edits, so back up any customizations before refreshing or removing a global skill. Removal only touches the named universal folders, matching Claude Code links and lock entries; it does not traverse other agent directories.
 
 ### Manage Codex
 

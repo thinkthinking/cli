@@ -22,14 +22,18 @@ type Service struct {
 
 func NewService() *Service { return &Service{download: zenmux.DownloadPublic, models: debugModels} }
 
-// Desktop and CLI share this file. Check it before taking locks (which create
-// directories), contacting ZenMux, or trying to restore authentication.
-func installedHome() (string, error) {
+func configHome() (string, error) {
 	home := os.Getenv("CODEX_HOME")
 	if home == "" {
 		home = "~/.codex"
 	}
-	home, err := configfile.AbsolutePath(home)
+	return configfile.AbsolutePath(home)
+}
+
+// Desktop and CLI share this file. Check it before taking locks (which create
+// directories), contacting ZenMux, or trying to restore authentication.
+func installedHome() (string, error) {
+	home, err := configHome()
 	if err != nil {
 		return "", err
 	}

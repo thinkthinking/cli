@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 · 2026-12-14
+
+- Add Cloudflare (`void`, `cloudflare`) and Vercel (`vercel-react-best-practices`, `web-design-guidelines`) groups to the skills catalog.
+- Add `thinkthinking upgrade` for macOS and Linux native installs, with a read-only `--check` mode and checksum-verified replacement.
+- Add `skills installed`, `skills update`, and confirmation-gated `skills remove`, with project/global scopes and protection for locally edited project skills.
+- Add read-only `doctor`, `codex status`, and `dsh status`, argument completion, and preview-first native `uninstall`.
+
 ## 0.5.0 · 2026-12-14
 
 - Project and global skill installs now use the native `skills` installer to link Claude Code to `.agents/skills`. The review and install report show both paths (`path` and `claude_path` in JSON).

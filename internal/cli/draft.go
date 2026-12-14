@@ -96,6 +96,8 @@ func newDraftCmd() *cobra.Command {
 	f.StringVar(&author, "author", "", "Article author (required)")
 	f.StringVar(&cover, "cover", "", "Local cover image (required)")
 	f.StringVarP(&theme, "theme", "t", "", "Theme to use for Markdown input")
+	_ = cmd.RegisterFlagCompletionFunc("theme", completeTheme)
+	_ = cmd.MarkFlagFilename("cover")
 	f.StringVar(&digest, "digest", "", "Override the generated summary")
 	f.BoolVar(&noUpload, "no-upload-images", false, "Do not upload local body images")
 
