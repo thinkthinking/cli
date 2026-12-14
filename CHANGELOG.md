@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 · 2026-12-14
+
+- Project and global skill installs now use the native `skills` installer to link Claude Code to `.agents/skills`. The review and install report show both paths (`path` and `claude_path` in JSON).
+- Preserve conflicting Claude Code skills and report incomplete installs when a link is missing or the installer falls back to a copy.
+
 ## 0.4.1 · 2026-12-13
 
 - Fix `EBADDEVENGINES` when installing skills from projects that require pnpm or another package manager. The installer runs with a temporary npm prefix and keeps the selected destination.

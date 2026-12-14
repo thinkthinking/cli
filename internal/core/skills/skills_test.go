@@ -88,6 +88,7 @@ func TestBundleDedupAndScope(t *testing.T) {
 			t.Fatal(bad)
 		}
 	}
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -95,8 +96,35 @@ func TestBundleDedupAndScope(t *testing.T) {
 	wd, _ := os.Getwd()
 	for scope, base := range map[string]string{Project: wd, Global: home} {
 		got, err := Destination(scope)
-		if err != nil || got != filepath.Join(base, ".agents", "skills") {
+		if err != nil || got.Path != filepath.Join(base, ".agents", "skills") || got.ClaudePath != filepath.Join(base, ".claude", "skills") {
 			t.Fatal(got, err)
+		}
+	}
+}
+
+func TestClaudeConfigDirOnlyOverridesGlobal(t *testing.T) {
+	custom := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", custom)
+	t.Chdir(t.TempDir())
+	wd, _ := os.Getwd()
+	for scope, base := range map[string]string{Project: filepath.Join(wd, ".claude"), Global: custom} {
+		dirs, err := Destination(scope)
+		if err != nil || dirs.ClaudePath != filepath.Join(base, "skills") {
+			t.Fatal(dirs, err)
+		}
+	}
+}
+
+func TestNativeSymlinkArgs(t *testing.T) {
+	target := Target{Entry: Entry{Source: "org/repo"}, Members: []string{"alpha", "beta"}}
+	for _, scope := range []string{Project, Global} {
+		want := []string{"--yes", "skills@1.10.1", "add", "org/repo", "--agent", "universal", "claude-code", "--yes"}
+		if scope == Global {
+			want = append(want, "--global")
+		}
+		want = append(want, "--skill", "alpha", "beta")
+		if got := target.args(scope); !slices.Equal(got, want) {
+			t.Fatalf("%s: got %q, want %q", scope, got, want)
 		}
 	}
 }

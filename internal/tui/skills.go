@@ -165,7 +165,7 @@ func (m *model) chooseScope(plan skills.Plan) tea.Cmd {
 	note := fmt.Sprintf("%d skills from %d selections. Review before installing.", plan.Count, len(plan.Targets))
 	var items []item
 	for _, scope := range []string{skills.Project, skills.Global} {
-		dir, err := skills.Destination(scope)
+		dirs, err := skills.Destination(scope)
 		if err != nil {
 			m.validation = output.Printable(err.Error())
 			return nil
@@ -174,24 +174,29 @@ func (m *model) chooseScope(plan skills.Plan) tea.Cmd {
 		if scope == skills.Global {
 			label, hint = "Global", "Available across projects for your user account."
 		}
-		note += "\n" + label + ": " + output.Printable(dir)
+		note += "\n" + label + ": " + output.Printable(dirs.Path)
 		items = append(items, item{label, hint, func(m *model) tea.Cmd {
-			return m.push(page{title: "Review installation", review: &skillReview{plan: plan, scope: scope, path: dir}})
+			return m.push(page{title: "Review installation", review: &skillReview{plan: plan, scope: scope, dirs: dirs}})
 		}})
 	}
 	return m.push(menu("Choose installation scope", note, items...))
 }
 
 type skillReview struct {
-	plan        skills.Plan
-	scope, path string
-	expanded    bool
+	plan     skills.Plan
+	scope    string
+	dirs     skills.Destinations
+	expanded bool
+}
+
+func skillPaths(d skills.Destinations) string {
+	return "Universal: " + output.Printable(d.Path) + "\nClaude Code symlinks: " + output.Printable(d.ClaudePath)
 }
 
 func (m *model) reviewRows() []string {
 	r := m.review
 	var text strings.Builder
-	fmt.Fprintf(&text, "%s\n%s\n%s\n\n", m.accent(fmt.Sprintf("%d skills · %s", r.plan.Count, r.scope)), output.Printable(r.path), m.paint(amber, "Only install trusted sources. Existing skills may be replaced."))
+	fmt.Fprintf(&text, "%s\n%s\n%s\n\n", m.accent(fmt.Sprintf("%d skills · %s", r.plan.Count, r.scope)), skillPaths(r.dirs), m.paint(amber, "Only install trusted sources. Existing skills may be replaced."))
 	for _, t := range r.plan.Targets {
 		name := t.Name
 		if t.Bundle {
@@ -265,7 +270,7 @@ func (m *model) installTarget(report *skills.Report, i int) tea.Cmd {
 				return m.installTarget(report, i+1)
 			}
 			var err error
-			text := fmt.Sprintf("Installed %d of %d skills\n%s\n", len(report.Installed), m.review.plan.Count, output.Printable(report.Path))
+			text := fmt.Sprintf("Installed %d of %d skills\n%s\n", len(report.Installed), m.review.plan.Count, skillPaths(report.Destinations))
 			if len(report.Skipped) > 0 {
 				text += "Skipped duplicates: " + strings.Join(report.Skipped, ", ") + "\n"
 			}

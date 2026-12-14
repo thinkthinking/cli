@@ -277,7 +277,7 @@ func (m *model) View() tea.View {
 		if m.progress != "" && m.review != nil {
 			line("")
 			line("  " + m.progress)
-			line("  " + m.dim(output.Printable(m.review.path)))
+			line("  " + m.dim(output.Printable(m.review.dirs.Path)))
 		}
 		footer = "esc / ctrl+c cancel operation"
 	case m.result != nil:

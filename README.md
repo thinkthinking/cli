@@ -118,7 +118,7 @@ Global flags: `--json`, `--text`, `--config`, `--pretty`, `--quiet`, `--no-color
 
 ### Install agent skills
 
-Open **Install skills** or run `thinkthinking skills`. All entries start selected (● selected, ○ unselected). Use **Space** to toggle one, **a** to select or clear all, **r** to reload, and **Enter** to continue. Choose the current project (`$PWD/.agents/skills`) or your account (`~/.agents/skills`). Review the absolute path, sources and skill count. Press Tab to inspect bundle contents, then Enter to install. Esc goes back or cancels a running install; completed installations remain.
+Open **Install skills** or run `thinkthinking skills`. All entries start selected (● selected, ○ unselected). Use **Space** to toggle one, **a** to select or clear all, **r** to reload, and **Enter** to continue. Choose the current project (`$PWD/.agents/skills`) or your account (`~/.agents/skills`). Review both installation paths, sources and skill count. Press Tab to inspect bundle contents, then Enter to install. Esc goes back or cancels a running install; completed installations remain.
 
 ```bash
 thinkthinking skills list
@@ -128,7 +128,9 @@ thinkthinking skills install --scope global zenmux-context
 
 The picker groups entries under **thinkthinking**, **zenmux** and **UI Design**. An entry marked `bundle` can install several skills. The review shows the expanded count. Individually listed skills take priority and are never added back through a bundle if deselected.
 
-Installing skills requires Node.js ≥22.20, npm/npx and Git. Browsing the catalog does not. The installer uses `skills@1.10.1` with `--agent universal --copy`. Direct installs skip the review. Only install trusted sources; existing skills can be replaced.
+Installing skills requires Node.js ≥22.20, npm/npx and Git. Browsing the catalog does not. Both the picker and direct installs use `npx skills@1.10.1 add` with `--agent universal claude-code`. Each skill lives in `.agents/skills/<name>` and Claude Code links to it from `.claude/skills/<name>` (a directory junction on Windows). Global installs use your home directory; `CLAUDE_CONFIG_DIR` overrides the global `.claude` directory.
+
+Direct installs skip the review. Only install trusted sources: existing universal skills may be replaced. The CLI skips and reports conflicting Claude Code entries rather than overwriting them. A missing link or fallback copy is reported as an incomplete install.
 
 Projects that require pnpm or another package manager need no `package.json` changes. The CLI gives `npx` a temporary `--prefix` while keeping the current working directory for project installs. To use a custom registry for the installer, set `npm_config_registry` or use your user-level npm configuration, not the project's `.npmrc`.
 

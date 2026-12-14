@@ -18,7 +18,12 @@ const (
 	Global  = "global"
 )
 
-func Destination(scope string) (string, error) {
+type Destinations struct {
+	Path       string `json:"path"`
+	ClaudePath string `json:"claude_path"`
+}
+
+func Destination(scope string) (Destinations, error) {
 	var base string
 	var err error
 	switch scope {
@@ -27,12 +32,24 @@ func Destination(scope string) (string, error) {
 	case Global:
 		base, err = os.UserHomeDir()
 	default:
-		return "", errors.New("choose a scope: project or global")
+		return Destinations{}, errors.New("choose a scope: project or global")
 	}
 	if err != nil {
-		return "", err
+		return Destinations{}, err
 	}
-	return filepath.Abs(filepath.Join(base, ".agents", "skills"))
+	base, err = filepath.Abs(base)
+	if err != nil {
+		return Destinations{}, err
+	}
+	claude := filepath.Join(base, ".claude")
+	// Match skills' global override; project installs always use .claude.
+	if custom := strings.TrimSpace(os.Getenv("CLAUDE_CONFIG_DIR")); scope == Global && custom != "" {
+		claude, err = filepath.Abs(custom)
+		if err != nil {
+			return Destinations{}, err
+		}
+	}
+	return Destinations{Path: filepath.Join(base, ".agents", "skills"), ClaudePath: filepath.Join(claude, "skills")}, nil
 }
 
 type Target struct {

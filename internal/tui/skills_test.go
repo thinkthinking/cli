@@ -47,6 +47,7 @@ func TestSkillsSelectionAndReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("THINKTHINKING_SKILLS_CATALOG", path)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
@@ -75,6 +76,9 @@ func TestSkillsSelectionAndReview(t *testing.T) {
 	key(m, tea.KeyDown)
 	key(m, tea.KeyEnter)
 	if m.busy || m.review == nil || m.review.scope != "global" || m.review.plan.Count != 1 || m.review.plan.Targets[0].Name != "vibe-writing" {
+		t.Fatal(m.View().Content)
+	}
+	if !strings.Contains(m.View().Content, "Claude Code symlinks:") || m.review.dirs.ClaudePath != filepath.Join(home, ".claude", "skills") {
 		t.Fatal(m.View().Content)
 	}
 	key(m, tea.KeyEsc)

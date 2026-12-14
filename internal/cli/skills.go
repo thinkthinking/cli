@@ -26,7 +26,7 @@ func newSkillsCmd(o *options) *cobra.Command {
 	}}
 	var scope string
 	var all bool
-	install := &cobra.Command{Use: "install [name...]", Short: "Install named skills or --all into an explicit scope", RunE: func(cmd *cobra.Command, args []string) error {
+	install := &cobra.Command{Use: "install [name...]", Short: "Install universal skills and link them to Claude Code", RunE: func(cmd *cobra.Command, args []string) error {
 		if all == (len(args) > 0) || (scope != skills.Project && scope != skills.Global) {
 			return output.New(output.CodeInvalidInput, "specify --scope project|global and either skill names or --all")
 		}
@@ -66,7 +66,10 @@ func newSkillsCmd(o *options) *cobra.Command {
 			report.Run(ctx, target)
 		}
 		if len(report.Failed) > 0 || ctx.Err() != nil {
-			return output.New("SKILL_INSTALL_ERROR", "skill installation incomplete").WithDetails(map[string]any{"path": report.Path, "installed": report.Installed, "failed": report.Failed, "cancelled": ctx.Err() != nil})
+			return output.New("SKILL_INSTALL_ERROR", "skill installation incomplete").WithDetails(map[string]any{
+				"path": report.Path, "claude_path": report.ClaudePath,
+				"installed": report.Installed, "failed": report.Failed, "cancelled": ctx.Err() != nil,
+			})
 		}
 		return services(cmd).Output.Success(report)
 	}}

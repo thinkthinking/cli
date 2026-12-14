@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -15,32 +16,51 @@ import (
 )
 
 type Report struct {
-	Scope     string   `json:"scope"`
-	Path      string   `json:"path"`
+	Scope string `json:"scope"`
+	Destinations
 	Installed []string `json:"installed"`
 	Failed    []string `json:"failed,omitempty"`
 	Skipped   []string `json:"duplicates_skipped,omitempty"`
 }
 
 func (p Plan) Start(scope string) (*Report, error) {
-	dir, err := Destination(scope)
+	dirs, err := Destination(scope)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := exec.LookPath("npx"); err != nil {
 		return nil, errors.New("npx not found; install Node.js 22.20+ with npm first")
 	}
-	return &Report{Scope: scope, Path: dir, Skipped: p.Skipped, Installed: []string{}}, nil
+	return &Report{Scope: scope, Destinations: dirs, Skipped: p.Skipped, Installed: []string{}}, nil
 }
 
 func (t Target) args(scope string) []string {
-	// The first --yes belongs to npm, the second to skills. Universal is
-	// explicit so installation never fans out to every detected agent.
-	a := []string{"--yes", "skills@1.10.1", "add", t.Source, "--agent", "universal", "--copy", "--yes"}
+	// With two distinct destinations, skills defaults to symlinking Claude
+	// Code to the universal directory. --copy would disable that behavior.
+	a := []string{"--yes", "skills@1.10.1", "add", t.Source, "--agent", "universal", "claude-code", "--yes"}
 	if scope == Global {
 		a = append(a, "--global")
 	}
 	return append(append(a, "--skill"), t.Members...)
+}
+
+// Match skills' directory naming for the characters allowed by namePattern.
+var hyphens = regexp.MustCompile(`-+`)
+
+func (d Destinations) skillDirs(name string) (string, string) {
+	name = strings.TrimRight(hyphens.ReplaceAllString(strings.ToLower(name), "-"), "-")
+	return filepath.Join(d.Path, name), filepath.Join(d.ClaudePath, name)
+}
+
+// Compare resolved directories so Windows junctions and symlinked parent
+// directories work too. A fallback copy must not count as a link.
+func sameDir(a, b string) bool {
+	first, err := os.Stat(a)
+	if err != nil || !first.IsDir() {
+		return false
+	}
+	second, err := os.Stat(b)
+	return err == nil && os.SameFile(first, second)
 }
 
 // Keep a short tail for actionable failures without mixing npx output into
@@ -63,6 +83,24 @@ func (r *Report) Run(ctx context.Context, t Target) {
 		r.Failed = append(r.Failed, t.Name+": no skills selected")
 		return
 	}
+	// skills --yes may remove an existing Claude directory before linking.
+	// Skip conflicts individually, without changing the reviewed bundle.
+	members := make([]string, 0, len(t.Members))
+	for _, name := range t.Members {
+		source, link := r.skillDirs(name)
+		if _, err := os.Lstat(link); err != nil && !os.IsNotExist(err) {
+			r.Failed = append(r.Failed, name+": "+output.Printable(err.Error()))
+			continue
+		} else if err == nil && !sameDir(source, link) {
+			r.Failed = append(r.Failed, name+": refusing to replace existing Claude Code skill at "+output.Printable(link))
+			continue
+		}
+		members = append(members, name)
+	}
+	if len(members) == 0 {
+		return
+	}
+	t.Members = members
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	// npm exec checks devEngines at its local prefix, even for standalone
@@ -89,9 +127,14 @@ func (r *Report) Run(ctx context.Context, t Target) {
 	}
 	// URL bundles can match only a subset and still exit zero.
 	for _, name := range t.Members {
-		path := filepath.Join(r.Path, strings.ToLower(name), "SKILL.md")
+		source, link := r.skillDirs(name)
+		path := filepath.Join(source, "SKILL.md")
 		if fi, err := os.Stat(path); err != nil || !fi.Mode().IsRegular() {
 			r.Failed = append(r.Failed, name+": installer did not produce "+output.Printable(path))
+			continue
+		}
+		if !sameDir(source, link) {
+			r.Failed = append(r.Failed, name+": installed in .agents but missing or incorrect Claude Code symlink at "+output.Printable(link))
 			continue
 		}
 		r.Installed = append(r.Installed, name)

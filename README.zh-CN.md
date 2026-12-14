@@ -135,8 +135,12 @@ thinkthinking draft article.md \
 进入 **Install skills** 或运行 `thinkthinking skills`。清单按 thinkthinking、zenmux、UI Design 分组，默认全选。绿色实心圆 ● 表示选中，空心圆 ○ 表示未选中。↑/↓ 移动，**空格**切换单项，**a** 全选或清空，**r** 重新加载，**Enter** 继续。
 
 1. 选择 **Current project**（当前工作目录下的 `.agents/skills/`）或 **Global**（`~/.agents/skills/`）。
-2. 核对绝对路径、技能来源和整包展开后的数量，按 Tab 查看整包明细，确认后按 Enter 安装。Esc 返回；安装中按 Esc 停止，已完成的安装会保留。
-3. 只有安装功能需要 Node.js ≥22.20、npm/npx 和 Git。使用 `skills@1.10.1` 的 `--agent universal --copy`，不会自动分发给所有 Agent。只安装你信任的来源，同名技能可能被替换。
+2. 核对两个安装路径、技能来源和整包展开后的数量，按 Tab 查看整包明细，确认后按 Enter 安装。Esc 返回；安装中按 Esc 停止，已完成的安装会保留。
+3. 只有安装功能需要 Node.js ≥22.20、npm/npx 和 Git。交互菜单和直接命令都使用 `npx skills@1.10.1 add` 的 `--agent universal claude-code` 选项，不会自动分发给所有 Agent。
+
+每项技能只在 `.agents/skills/<名称>` 存一份，Claude Code 通过 `.claude/skills/<名称>` 的软链接读取（Windows 使用目录联接）。全局安装以用户主目录为基准；如果设置了 `CLAUDE_CONFIG_DIR`，全局链接会放在该目录的 `skills/` 下。
+
+只安装你信任的来源，`.agents/skills` 中的同名技能可能被替换。如果 Claude Code 已有同名独立技能或指向其他位置的链接，CLI 会跳过该项并报告冲突。若安装器未建链或退回到复制模式，CLI 会报告安装不完整。
 
 在限定使用 pnpm 等包管理器的项目中，无需修改 `package.json`。CLI 用临时 `--prefix` 启动 `npx`，仍在当前工作目录安装项目技能。项目级 `.npmrc` 不会用于下载安装器；如需自定义 npm 镜像，请使用用户级配置或 `npm_config_registry` 环境变量。
 

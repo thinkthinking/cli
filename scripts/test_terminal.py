@@ -74,6 +74,13 @@ for name do
     dest="$base/.agents/skills/$name"
     /bin/mkdir -p "$dest"
     echo "$name" > "$dest/SKILL.md"
+    links="$base/.claude/skills"
+    /bin/mkdir -p "$links"
+    case "${LINK_MODE:-symlink}" in
+        missing) ;;
+        copy) /bin/cp -R "$dest" "$links/$name" ;;
+        symlink) /bin/ln -s "../../.agents/skills/$name" "$links/$name" ;;
+    esac
 done
 ''')
     npx.chmod(0o700)
@@ -87,18 +94,39 @@ done
     for review in (current, globally):
         session(binary, env, ['skills'], [*review, quit_menu])
         assert not (home / 'npx.log').exists(), 'ran npx before confirmation'
-        assert not (home / '.agents').exists() and not (project / '.agents').exists()
+        for base in (home, project):
+            assert not (base / '.agents').exists() and not (base / '.claude').exists()
 
     session(binary, env, ['skills'], [*current, (b'\r', b'Installed 2 of 2'), quit_menu])
     for name in ('alpha', 'beta'):
-        assert (project / '.agents/skills' / name / 'SKILL.md').read_text().strip() == name
+        dest = project / '.agents/skills' / name
+        assert (dest / 'SKILL.md').read_text().strip() == name
+        link = project / '.claude/skills' / name
+        assert link.is_symlink() and link.samefile(dest)
     assert not (home / '.agents').exists()
     session(binary, env, ['skills'], [*globally, (b'\r', b'Installed 1 of 1'), quit_menu])
     assert (home / '.agents/skills/alpha/SKILL.md').read_text().strip() == 'alpha'
+    assert (home / '.claude/skills/alpha').samefile(home / '.agents/skills/alpha')
     assert not (home / '.agents/skills/beta').exists()
+    assert not (home / '.claude/skills/beta').is_symlink()
     prefixes = (home / 'npx.log').read_text().splitlines()
     assert len(prefixes) == 3
     assert all(not Path(prefix).exists() for prefix in prefixes)
+
+    # A zero exit from skills is insufficient if it skipped or copied the link.
+    cmd = [binary, '--json', 'skills', 'install', '--scope', 'global', 'beta']
+    for mode in ('missing', 'copy'):
+        result = subprocess.run(cmd, cwd=project, env=dict(env, LINK_MODE=mode), capture_output=True)
+        details = json.loads(result.stdout)['error']['details']
+        assert result.returncode != 0 and not details['installed']
+        assert 'Claude Code symlink' in details['failed'][0]
+        assert details['claude_path'] == str(home / '.claude/skills')
+    # An existing standalone Claude skill must not be passed to skills --yes.
+    before = (home / 'npx.log').read_text()
+    result = subprocess.run(cmd, cwd=project, env=env, capture_output=True)
+    assert result.returncode != 0 and b'refusing to replace' in result.stdout
+    assert (home / 'npx.log').read_text() == before
+    assert (home / '.claude/skills/beta/SKILL.md').read_text().strip() == 'beta'
 
 
 def main():
