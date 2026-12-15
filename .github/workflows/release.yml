@@ -1,30 +1,102 @@
 name: release
 
+# 发版流程：
+#   1. 在 GitHub Actions 页面手动运行本 workflow，选择 patch / minor / major
+#      （或填写显式 VERSION）。prepare 会自动计算版本号、更新
+#      npm/package/package.json 与 CHANGELOG.md、提交并打上同版本 tag vX.Y.Z。
+#   2. 同一个 run 里继续执行 GoReleaser 与 npm 发布，无需额外触发。
+#      （GITHUB_TOKEN 推送的 tag 不会再次触发 workflow，所以这里用 needs 串联。）
+#   3. 仍保留 push tag 触发，用于手动推送 tag 或重跑发布构建。
+#
+# 大版本也可以先手动把 npm/package/package.json 的 version 改成新版本号再运行
+# workflow，脚本会沿用该版本号并生成同名 tag，保证 tag 与版本号一致。
 on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "自动递增版本号；package.json 已手动提高版本时以其为准"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: "可选：显式指定版本号（不带 v，如 1.0.0）；留空则按 bump 计算"
+        required: false
+        default: ""
   push:
     tags:
       - "v*"
-  # 手动触发：用于首次发布 npm（tag 已存在、push 不会再触发时），
-  # 在 GitHub Actions 页面选 release workflow → Run workflow，填版本号。
-  # 手动触发只发 npm（GitHub Release 此时已存在），跳过 GoReleaser。
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "要发布到 npm 的版本号（不含 v 前缀，如 0.1.0）"
-        required: true
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  # 第一步：GoReleaser 构建 5 平台二进制并创建 GitHub Release。
-  # 仅在 tag push 时运行；手动触发（dispatch）时跳过。
+  # 第一步（仅手动触发）：递增版本号、生成 changelog、提交并打 tag。
+  prepare:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          # 需要完整历史与所有 tag，用来计算版本号和生成 changelog。
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Bump version, update changelog, commit and tag
+        id: release
+        env:
+          BUMP: ${{ github.event.inputs.bump }}
+          VERSION: ${{ github.event.inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          node scripts/prepare-release.mjs
+
+          VERSION_NEXT=$(node -p "require('./npm/package/package.json').version")
+          EXPECTED_TAG="v${VERSION_NEXT}"
+          ACTUAL_TAG=$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT" | tail -n 1)
+          # 校验 tag 与 package.json 版本始终一致。
+          test "$EXPECTED_TAG" = "$ACTUAL_TAG"
+          TAG="$EXPECTED_TAG"
+
+          git add CHANGELOG.md npm/package/package.json
+          if git diff --cached --quiet; then
+            echo "nothing to commit" >&2
+            exit 1
+          fi
+          git commit -m "chore(release): ${TAG}"
+          git tag -a "${TAG}" -m "Release ${TAG}"
+
+          git push origin "HEAD:${DEFAULT_BRANCH}"
+          git push origin "refs/tags/${TAG}"
+          echo "released ${TAG}"
+
+  # 第二步：GoReleaser 构建 5 平台二进制并创建 GitHub Release。
+  # 手动触发时使用 prepare 刚推送的 tag；tag push 时使用当前 tag。
   goreleaser:
-    if: github.event_name == 'push'
+    needs: prepare
+    if: github.event_name == 'push' || needs.prepare.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ needs.prepare.outputs.tag || github.ref_name }}
           fetch-depth: 0
 
       - name: Set up Go
@@ -36,7 +108,6 @@ jobs:
 
       - name: Run GoReleaser
         # v7 起 action 运行时升级到 Node 24（v6 跑在 Node 20，已被 GitHub 标记弃用）。
-        # 输入 distribution/version/args 与 v6 兼容。
         uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
@@ -45,18 +116,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # 第二步：构建并发布 npm 包，用 OIDC Trusted Publishing（无需任何 token）。
+  # 第三步：构建并发布 npm 包，用 OIDC Trusted Publishing（无需任何 token）。
   # 结构：主包（壳）+ 5 个平台子包（含二进制）。npm 装主包时按 optionalDependencies
   # 自动只装匹配当前系统的子包，装完即用、无 postinstall、无运行时下载。
-  # - tag push：等 goreleaser 成功后再发（子包要从 Release 下载二进制）。
-  # - 手动触发：直接发（Release 已存在）。
   npm-publish:
-    needs: goreleaser
-    # 手动触发时 goreleaser 被跳过，用 always() + 条件让本 job 仍能运行；
-    # tag push 时要求 goreleaser 成功。
+    needs: [prepare, goreleaser]
     if: |
       always() &&
-      (github.event_name == 'workflow_dispatch' || needs.goreleaser.result == 'success')
+      needs.goreleaser.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -64,6 +131,8 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.tag || github.ref_name }}
 
       - name: Set up Node
         uses: actions/setup-node@v6
@@ -73,14 +142,18 @@ jobs:
           registry-url: "https://registry.npmjs.org"
 
       - name: Resolve version
-        # tag push 用 GITHUB_REF_NAME（去 v 前缀）；手动触发用输入参数。
+        # 手动触发用 prepare 输出的版本；tag push 用 GITHUB_REF_NAME（去 v 前缀）。
         id: ver
+        env:
+          PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
+          set -euo pipefail
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="${{ github.event.inputs.version }}"
+            VERSION="${PREPARED_VERSION}"
           else
             VERSION="${GITHUB_REF_NAME#v}"
           fi
+          test -n "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "publishing @thinkthinking/cli@$VERSION"
 
@@ -101,9 +174,6 @@ jobs:
         # provenance 在 OIDC 下自动生成，无需 --provenance。
         #
         # 顺序是硬要求：必须先发完 5 个子包，再发主包。
-        # 主包 optionalDependencies 是精确版本，若子包未发，用户安装主包时
-        # optional 解析失败会静默跳过 → wrapper 找不到二进制。set -e 保证任一
-        # 子包失败立即中止，绝不会执行到发主包那行。
         run: |
           set -e
           for d in npm/packages/cli-*; do

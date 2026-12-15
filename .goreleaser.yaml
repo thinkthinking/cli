@@ -54,7 +54,8 @@ changelog:
     exclude:
       - "^docs:"
       - "^test:"
-      - "^chore:"
+      - '^chore(\(.+\))?:'
+      - '^ci(\(.+\))?:'
 
 release:
   github:

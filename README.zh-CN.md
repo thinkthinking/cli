@@ -485,6 +485,12 @@ make fmt        # 格式化
 make snapshot   # 本地试构建跨平台产物
 ```
 
+## 发版
+
+发版通过 GitHub Actions 的 `release` workflow 完成：在 GitHub 页面选择 `master` 分支并运行 workflow，选择 `patch`、`minor` 或 `major`。workflow 会自动更新 `npm/package/package.json` 的版本号、根据上次 tag 以来的提交更新 `CHANGELOG.md`、提交改动并创建与版本号一致的 `vX.Y.Z` tag，随后在同一个 run 中执行 GoReleaser 和 npm 发布。
+
+大版本也可以直接在 `version` 输入框中填写版本号，或先手动修改 `npm/package/package.json` 的版本再运行 workflow，tag 会始终与版本号一致。手动推送 `vX.Y.Z` tag 仍会触发构建和发布。
+
 ## License
 
 [MIT](LICENSE)

@@ -299,6 +299,12 @@ make fmt       # format Go code
 make snapshot  # build cross-platform release artifacts locally
 ```
 
+## Releasing
+
+Releases run from the GitHub Actions `release` workflow (Run workflow on `master`). Choose `patch`, `minor` or `major`; the workflow bumps the version in `npm/package/package.json`, prepends entries from commits since the last tag to `CHANGELOG.md`, commits, and creates a matching `vX.Y.Z` tag. GoReleaser and the npm publish then run in the same workflow run.
+
+For a major version you can also explicitly enter the version in the `version` input, or raise `npm/package/package.json` yourself before running the workflow; the tag always matches the version. Pushing a `vX.Y.Z` tag manually still triggers the build and publish jobs.
+
 ## Roadmap
 
 - [x] Bubble Tea terminal workspace for people, direct commands and JSON for automation
