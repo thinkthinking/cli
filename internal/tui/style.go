@@ -46,8 +46,8 @@ func (m *model) pulseFocus() tea.Cmd {
 
 func (m *model) row(label, marker, suffix string, focused bool) string {
 	markColor := gray
-	if marker == "●" {
-		markColor = green
+	if tint, ok := tints[marker]; ok {
+		markColor = tint
 	}
 	if marker != "" {
 		marker += "  "

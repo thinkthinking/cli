@@ -304,3 +304,21 @@ func TestAccountLockAfterRefreshAndRollback(t *testing.T) {
 		t.Fatal("lost data on rollback")
 	}
 }
+
+func TestModelsListsPickerWithoutWriting(t *testing.T) {
+	home, s := fixture(t)
+	list, err := s.Models(t.Context())
+	if err != nil || list.ModelCount != 2 || list.Excluded != 3 || len(list.Models) != 2 {
+		t.Fatalf("models: %+v %v", list, err)
+	}
+	if m := list.Models[0]; m.ID != "test" || m.Name != "Native" || m.Context != 32000 || !slices.Equal(m.Input, []string{"text", "image"}) || list.Models[1].ID != "other/test" {
+		t.Fatalf("unexpected entries: %+v", list.Models)
+	}
+	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+		t.Fatalf("browsing wrote files: %v %v", entries, err)
+	}
+	s.download = func(context.Context, string) ([]byte, error) { return nil, errors.New("offline") }
+	if _, err := s.Models(t.Context()); err == nil {
+		t.Fatal("expected download failure")
+	}
+}

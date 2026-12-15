@@ -43,10 +43,11 @@ func newClaudeCmd(o *options) *cobra.Command {
 		}
 		return svc.Output.Success(result)
 	}
-	cmd := &cobra.Command{Use: "claude", Aliases: []string{"claude-code"}, Short: "Manage ZenMux models for Claude Code", Args: cobra.NoArgs, RunE: run,
-		Example: `  thinkthinking claude models
+	cmd := &cobra.Command{Use: "claude", Aliases: []string{"claude-code"}, Short: "Claude Code config: set up ZenMux, sync the /model picker, view status", Args: cobra.NoArgs, RunE: run,
+		Example: `  thinkthinking claude
   thinkthinking claude switch zenmux
   thinkthinking claude refresh
+  thinkthinking claude models
   thinkthinking claude status`}
 	cmd.PersistentFlags().StringVar(&path, "settings-file", claude.DefaultSettings(), "Claude Code user settings JSON")
 	_ = cmd.MarkPersistentFlagFilename("settings-file", "json")
@@ -57,7 +58,7 @@ New configurations read ZENMUX_API_KEY at runtime via apiKeyHelper instead of
 saving credentials. If ZenMux is already set in your shell, use refresh instead.`,
 		ValidArgs: []string{"zenmux"}, Args: cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs), RunE: run,
 	}, &cobra.Command{Use: "refresh", Short: "Sync only the /model picker for an existing ZenMux route", Args: cobra.NoArgs, RunE: run},
-		&cobra.Command{Use: "models", Short: "List all models from the public ZenMux Anthropic catalog", Args: cobra.NoArgs, RunE: run},
-		&cobra.Command{Use: "status", Short: "Inspect local settings and picker size without contacting ZenMux", Args: cobra.NoArgs, RunE: run})
+		&cobra.Command{Use: "models", Short: "Browse the live ZenMux models for Claude Code without writing files", Args: cobra.NoArgs, RunE: run},
+		&cobra.Command{Use: "status", Short: "Inspect the local Claude Code configuration without contacting ZenMux", Args: cobra.NoArgs, RunE: run})
 	return cmd
 }

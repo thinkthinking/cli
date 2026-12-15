@@ -30,6 +30,23 @@ type Result struct {
 	BackupFile string `json:"backup_file,omitempty"`
 }
 
+// Models lists what refresh would write, without reading or writing the patch.
+func (s *Service) Models(ctx context.Context) (*zenmux.Catalog, error) {
+	raw, err := s.download(ctx, zenmux.AnthropicModelsURL)
+	if err != nil {
+		return nil, err
+	}
+	models, err := parseModels(raw)
+	if err != nil {
+		return nil, err
+	}
+	res := &zenmux.Catalog{ModelCount: len(models), Models: make([]zenmux.AnthropicModel, len(models))}
+	for i, m := range models {
+		res.Models[i] = m.AnthropicModel
+	}
+	return res, nil
+}
+
 func (s *Service) Sync(ctx context.Context, opts Options) (*Result, error) {
 	if opts.PatchFile == "" {
 		opts.PatchFile = DefaultPatch

@@ -162,6 +162,14 @@ def main():
             (b'\x1b[B', b'Replace the model list'), (b'\r', b'ZenMux is not configured'),
             (b'q', b'\x1b[?1049l')])
         assert not Path(home, '.dsh').exists()
+        # Codex and DeepSeek Harness share the Claude Code menu: status stays local.
+        session(binary, env, ['dsh'], [(None, b'Browse all models'),
+            (b'\x1b[A', b'Inspect the local configuration'), (b'\r', b'DeepSeek Harness status'),
+            (b'q', b'\x1b[?1049l')])
+        session(binary, env, ['codex'], [(None, b'Browse all models'),
+            (b'\x1b[A', b'Inspect the local configuration'), (b'\r', b'Codex status'),
+            (b'q', b'\x1b[?1049l')])
+        assert not Path(home, '.dsh').exists()
         profile = Path(home, 'alternate settings.json')
         profile.write_text('{"modelPicker":{"options":[{"model":"custom"}]}}')
         session(binary, env, ['claude', '--settings-file', str(profile)], [(None, b'Browse all models'),

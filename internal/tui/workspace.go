@@ -24,6 +24,7 @@ type item struct {
 type field struct{ label, placeholder string }
 type page struct {
 	title, note string
+	logo        string
 	items       []item
 	cursor      int
 	fields      []field
@@ -333,7 +334,7 @@ func (m *model) View() tea.View {
 			if i == m.cursor && !m.noColor {
 				suffix = "→"
 			}
-			line(m.row(m.items[i].label, "", suffix, i == m.cursor))
+			line(m.row(m.items[i].label, m.icon(m.items[i].label), suffix, i == m.cursor))
 		}
 		line("")
 		line("  " + m.dim(m.items[m.cursor].hint))

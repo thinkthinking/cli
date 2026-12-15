@@ -127,9 +127,10 @@ func (w *textWriter) Success(value any) error {
 		m["hint"] = "Restart Claude Code 2.1.242+ and open /model."
 	case "claude-status":
 		fmt.Fprintln(&b, p.paint(iris, "Claude Code status · local configuration"))
-	case "claude-models":
+	case "claude-models", "codex-models", "dsh-models":
+		client := map[string]string{"claude-models": "Claude Code", "codex-models": "Codex", "dsh-models": "DeepSeek Harness"}[w.command]
 		models, _ := m["models"].([]any)
-		fmt.Fprintf(&b, "%s · %d\n", p.paint(iris, "ZenMux models for Claude Code"), len(models))
+		fmt.Fprintf(&b, "%s · %d\n", p.paint(iris, "ZenMux models for "+client), len(models))
 		for _, entry := range models {
 			row, _ := entry.(map[string]any)
 			id := Printable(fmt.Sprint(row["id"]))

@@ -73,25 +73,62 @@ func (s *Service) bundledModels(ctx context.Context) ([]nativeModel, error) {
 	return bundled.Models, nil
 }
 
+func (s *Service) sources(ctx context.Context) ([]nativeModel, []byte, map[string]capability, error) {
+	bundled, err := s.bundledModels(ctx)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	raw, err := s.download(ctx, modelsURL)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	page, err := s.download(ctx, capabilitiesURL)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	caps, err := parseCapabilities(page)
+	return bundled, raw, caps, err
+}
+
+type Model struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"display_name"`
+	Context int64    `json:"context_length"`
+	Input   []string `json:"input_modalities"`
+}
+type ModelList struct {
+	ModelCount int     `json:"model_count"`
+	Excluded   int     `json:"excluded"`
+	Models     []Model `json:"models"`
+}
+
+// Models lists the picker entries refresh would write, without needing a
+// Codex configuration or writing any file.
+func (s *Service) Models(ctx context.Context) (*ModelList, error) {
+	bundled, raw, caps, err := s.sources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	catalog, counts, _, err := buildCatalog(raw, bundled, caps)
+	if err != nil {
+		return nil, err
+	}
+	res := &ModelList{ModelCount: counts.Selectable, Excluded: counts.Excluded}
+	for _, m := range catalog.Models {
+		if m.Visibility == "list" {
+			res.Models = append(res.Models, Model{m.Slug, m.Display, m.Context, m.Input})
+		}
+	}
+	return res, nil
+}
+
 func (s *Service) refresh(ctx context.Context, path string) (*CatalogResult, error) {
 	unlock, err := configfile.Lock(path)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
-	bundled, err := s.bundledModels(ctx)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := s.download(ctx, modelsURL)
-	if err != nil {
-		return nil, err
-	}
-	page, err := s.download(ctx, capabilitiesURL)
-	if err != nil {
-		return nil, err
-	}
-	caps, err := parseCapabilities(page)
+	bundled, raw, caps, err := s.sources(ctx)
 	if err != nil {
 		return nil, err
 	}

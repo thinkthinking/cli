@@ -13,6 +13,22 @@ import (
 func menu(title, note string, items ...item) page {
 	return page{title: title, note: note, items: items}
 }
+
+// A menu with a product mark in its header.
+func client(logo, title, note string, items ...item) page {
+	p := menu(title, note, items...)
+	p.logo = logo
+	return p
+}
+
+// Codex, Claude Code and DeepSeek Harness share one menu shape and naming.
+func clientItems(name string, first item, refreshHint string) []item {
+	return []item{first,
+		run("Refresh ZenMux models", refreshHint, name, "refresh"),
+		run("Browse all models", "Fetch the live ZenMux list without writing files.", name, "models"),
+		run("View status", "Inspect the local configuration without a network request.", name, "status"),
+	}
+}
 func goTo(label, hint, section string) item {
 	return item{label, hint, func(m *model) tea.Cmd { return m.push(m.section(section)) }}
 }
@@ -41,9 +57,9 @@ func (m *model) section(id string) page {
 	case "home":
 		return menu("Start here", "Choose a tool, or run its command directly in your shell.",
 			goTo("WeChat publishing", "Convert articles, create drafts and customize WeChat settings.", "wechat"),
-			goTo("Codex providers", "Switch provider or refresh the model catalog.", "codex"),
-			goTo("DeepSeek Harness", "Configure ZenMux or refresh its model list.", "dsh"),
-			goTo("Claude Code", "Configure ZenMux or browse all models for /model.", "claude"),
+			goTo("Codex config", "Switch provider, refresh ZenMux models or view status.", "codex"),
+			goTo("Claude Code config", "Configure ZenMux, refresh /model or view status.", "claude"),
+			goTo("DeepSeek Harness config", "Configure ZenMux, refresh its models or view status.", "dsh"),
 			goTo("Install skills", "Choose skills from the catalog and install globally or in this project.", "skills"),
 			run("Build information", "Show the version and commit of this binary.", "--version"),
 		)
@@ -54,7 +70,7 @@ func (m *model) section(id string) page {
 			goTo("Convert Markdown", "No WeChat credentials required.", "convert"),
 			goTo("Create a draft", "Uploads local images and cover; never publishes publicly.", "draft"),
 		}
-		return menu("WeChat publishing", "Convert articles, create drafts or manage publishing settings.", append(items, wechatSettings()...)...)
+		return client("wechat", "WeChat publishing", "Convert articles, create drafts or manage publishing settings.", append(items, wechatSettings()...)...)
 	case "convert":
 		return form("Convert Markdown", "Enter a file path without shell quotes.", []field{{"Markdown file", "article.md"}}, func(m *model, v []string) tea.Cmd {
 			path := v[0]
@@ -77,44 +93,40 @@ func (m *model) section(id string) page {
 			return m.push(menu("Create this draft?", fmt.Sprintf("%s · by %s\nArticle: %s\nCover: %s", output.Printable(v[1]), output.Printable(v[2]), output.Printable(v[0]), output.Printable(v[3])), back("Back to editing"), run("Create WeChat draft", "Uploads assets and creates a draft on your account.", "draft", "--title="+v[1], "--author="+v[2], "--cover="+v[3], "--", v[0])))
 		})
 	case "codex":
-		return menu("Codex providers", "Close Codex before switching providers and restart it afterward.",
-			goTo("Switch provider", "Choose OpenAI or ZenMux.", "switch"),
-			run("Refresh model catalog", "Update the ZenMux catalog without switching accounts.", "codex", "refresh"),
-		)
+		return client("codex", "Codex config", "Close Codex before switching providers and restart it afterward.",
+			clientItems("codex", goTo("Switch provider", "Choose OpenAI or ZenMux.", "switch"),
+				"Update the ZenMux catalog without switching accounts.")...)
 	case "switch":
 		note := "Press Enter to switch providers immediately."
 		if slices.Contains(m.extra, "--full-access-preset") {
 			note = "Warning: switching to ZenMux disables sandbox and approvals. Switching back does not undo this."
 		}
-		return menu("Switch provider", note,
+		return client("codex", "Switch provider", note,
 			run("OpenAI", "Restore your trusted local authentication backup.", "codex", "switch", "openai"),
 			run("ZenMux", "Refresh the catalog and set the Responses provider.", "codex", "switch", "zenmux"),
 		)
 	case "claude":
-		return menu("Claude Code", "Use /model in Claude Code 2.1.242+. Already using ZenMux? Choose Refresh.",
-			run("Configure ZenMux", "Set the gateway, use ZENMUX_API_KEY and sync the picker.", "claude", "switch", "zenmux"),
-			run("Refresh ZenMux models", "Update /model without changing credentials or the default.", "claude", "refresh"),
-			run("Browse all models", "Fetch the live ZenMux list without writing settings.", "claude", "models"),
-			run("View status", "Inspect the local configuration without a network request.", "claude", "status"))
+		return client("claude", "Claude Code config", "Use /model in Claude Code 2.1.242+. Already using ZenMux? Choose Refresh.",
+			clientItems("claude", run("Configure ZenMux", "Set the gateway, use ZENMUX_API_KEY and sync the picker.", "claude", "switch", "zenmux"),
+				"Update /model without changing credentials or the default.")...)
 	case "claude-switch":
-		return menu("Claude Code", "Choose the provider to configure.",
+		return client("claude", "Claude Code config", "Choose the provider to configure.",
 			run("ZenMux", "Set the gateway, use ZENMUX_API_KEY and sync the picker.", "claude", "switch", "zenmux"))
 	case "dsh":
-		return menu("DeepSeek Harness", "Manage ZenMux without changing your default model.",
-			run("Configure ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh", "switch", "zenmux"),
-			run("Refresh ZenMux models", "Replace the model list and keep provider settings.", "dsh", "refresh"),
-		)
+		return client("dsh", "DeepSeek Harness config", "Manage ZenMux without changing your default model.",
+			clientItems("dsh", run("Configure ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh", "switch", "zenmux"),
+				"Replace the model list and keep provider settings.")...)
 	case "dsh-switch":
-		return menu("DeepSeek Harness", "Choose the provider to configure.",
+		return client("dsh", "DeepSeek Harness config", "Choose the provider to configure.",
 			run("ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh", "switch", "zenmux"))
 	case "settings":
-		return menu("WeChat settings", "Inspect effective settings. Credentials are redacted in the list.", wechatSettings()...)
+		return client("wechat", "WeChat settings", "Inspect effective settings. Credentials are redacted in the list.", wechatSettings()...)
 	case "theme":
 		var items []item
 		for _, theme := range strings.Fields("default minimal midnight newspaper tech-modern") {
 			items = append(items, run(theme, "Save this theme to user preferences.", "config", "set", "wechat.default_theme", theme))
 		}
-		return menu("Default theme", "Choose a built-in theme to save to your user configuration.", items...)
+		return client("wechat", "Default theme", "Choose a built-in theme to save to your user configuration.", items...)
 	default:
 		panic("unknown workspace section: " + id)
 	}

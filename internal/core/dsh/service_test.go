@@ -173,3 +173,19 @@ func TestRefuseUnsafeWrites(t *testing.T) {
 		t.Fatal("lost concurrent edit")
 	}
 }
+
+func TestModelsListsCatalogWithoutWriting(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	list, err := service(t).Models(t.Context())
+	if err != nil || list.ModelCount != 3 || len(list.Models) != 3 {
+		t.Fatalf("models: %+v %v", list, err)
+	}
+	if m := list.Models[0]; m.ID != "z/test" || m.Name != "Z: Model" || !slices.Equal(m.Input, []string{"text", "image"}) || list.Models[1].Name != "a/test" {
+		t.Fatalf("unexpected entries: %+v", list.Models)
+	}
+	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+		t.Fatalf("browsing wrote files: %v %v", entries, err)
+	}
+}

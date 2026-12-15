@@ -83,7 +83,7 @@ curl -fsSL https://raw.githubusercontent.com/thinkthinking/cli/master/scripts/in
 | 已知要做什么 | 直接运行 `thinkthinking convert article.md` 等命令，显示摘要、路径和可操作的错误，而不是一屏 JSON。 |
 | 脚本和 Agent | stdout 进入管道时自动输出 JSON；PTY 中用 `--json` 固定格式，`--pretty` 输出缩进 JSON。`--text` 可强制在管道中输出文本。 |
 
-工作台首页显示完整的 `thinkthinking` 渐变字标，光影划过时即可操作；小窗口使用单行全名。进入 **WeChat publishing**（或直接运行 `thinkthinking wechat`）即可转换 Markdown、预览或保存 HTML、创建草稿、设置默认主题、查看配置与路径或初始化配置。Codex、Claude Code 和 DeepSeek Harness 的设置分别在各自的菜单里。
+工作台首页显示完整的 `thinkthinking` 渐变字标，光影划过时即可操作；小窗口使用单行全名。进入 **WeChat publishing**（或直接运行 `thinkthinking wechat`）即可转换 Markdown、预览或保存 HTML、创建草稿、设置默认主题、查看配置与路径或初始化配置。**Codex config**、**Claude Code config** 和 **DeepSeek Harness config** 三个菜单结构一致（配置供应商、刷新 ZenMux 模型、浏览全部模型、查看状态），终端不小于 40×20 时会显示对应产品的图标。
 
 选择供应商或刷新模型后按 Enter 立即执行。创建草稿前仍会展示摘要，默认选项是返回编辑。结果页可上下滚动，Enter 回到入口。非交互场景不会弹出菜单。
 
@@ -129,6 +129,7 @@ thinkthinking draft article.md \
 | `thinkthinking codex` | 在终端逐级选择操作、供应商 |
 | `thinkthinking codex switch zenmux\|openai` | 切换 Codex 的供应商配置，不执行登录 |
 | `thinkthinking codex refresh` | 只更新 ZenMux 模型列表，不切换供应商 |
+| `thinkthinking codex models` | 在线查看 Codex 可用的 ZenMux 模型列表，不写文件 |
 | `thinkthinking codex status` | 查看本地供应商、模型目录和认证文件是否存在 |
 | `thinkthinking claude` | 打开 Claude Code 工作台 |
 | `thinkthinking claude models` | 在线查看 ZenMux 的完整 Anthropic 模型列表，不写文件 |
@@ -138,6 +139,7 @@ thinkthinking draft article.md \
 | `thinkthinking dsh` | 打开 DeepSeek Harness 工作台 |
 | `thinkthinking dsh switch zenmux` | 配置 ZenMux 并同步模型，不切换默认模型 |
 | `thinkthinking dsh refresh` | 仅更新已有 ZenMux 供应商的模型列表 |
+| `thinkthinking dsh models` | 在线查看 DeepSeek Harness 可用的 ZenMux 模型列表，不写文件 |
 | `thinkthinking dsh status [--patch-file <文件>]` | 查看本地补丁中的 ZenMux 配置和模型数量 |
 | `thinkthinking skills` | 交互式多选技能并确认安装范围 |
 | `thinkthinking skills list` | 读取当前技能清单，不执行安装 |
@@ -202,7 +204,7 @@ thinkthinking skills remove --scope project cloudflare --yes  # 确认移除
 
 更新和移除都须指定范围及确切名称。`update` 按锁文件记录的 HTTPS 来源和 ref 刷新，不会改用当前目录清单里的新来源。未登记的技能、独立的 Claude Code 技能或冲突链接不会被改动；项目技能内容有本地改动或无法核验时也会拒绝操作。全局锁文件无法校验本地改动，更新或移除前请先备份定制内容。移除只处理指定的通用技能目录、对应的 Claude Code 链接和锁文件条目，不遍历其他 Agent 目录。
 
-### 管理 Codex
+### Codex 配置
 
 ```bash
 thinkthinking codex                       # 交互选择操作；q 退出
@@ -218,7 +220,7 @@ thinkthinking codex switch openai --auth-file /private/path/openai.json
 - **OpenAI**：默认从 `CODEX_HOME/auth.json.bck` 恢复 `auth.json`，只移除 ZenMux 的顶层选择器；不会删除模型目录或 provider 段。请自行准备可信的 OpenAI 认证备份（或指定 `--auth-file`）；备份缺失或不是非空 JSON 对象时不会写入任何账户文件。若已有其他供应商处于选中状态，会拒绝覆盖。切换前后不应提交或分享认证文件及其备份。
 - **结果与备份**：默认目录为 `CODEX_HOME/model-catalogs/zenmux.json`，同目录保存 `.source.json` 来源快照；单独刷新可用 `--output <文件>` 改写目标，不会更新 Codex 配置引用。账户文件有变化才创建私有 `.bak.*` 备份并逐文件替换，失败时回滚；若目录已刷新而账户写入失败，错误会明确说明。非交互环境须写全命令；不会等待键盘输入。
 
-### 管理 Claude Code
+### Claude Code 配置
 
 ```bash
 thinkthinking claude models             # 查看公开模型目录，无需密钥
@@ -231,7 +233,7 @@ thinkthinking claude status
 - 已按 [ZenMux 官方指南](https://zenmux.ai/docs/zh/best-practices/claude-code.html)配置 Shell 的用户只需 **refresh**，保留现有认证。新用户用 **switch zenmux** 设置 `ANTHROPIC_BASE_URL`，通过 [`apiKeyHelper`](https://code.claude.com/docs/en/settings-reference#apikeyhelper) 在运行时读取 `ZENMUX_API_KEY`，不会复制密钥或替换其他 helper。新配置在 Claude Code 内置空 `ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`，避免误用 Shell 中的其他凭证，不改 Shell 文件。
 - 默认写入 `~/.claude/settings.json`，尊重 `CLAUDE_CONFIG_DIR`。可用 `--settings-file <路径>` 写入单独的文件，再用 `claude --settings <路径>` 加载；项目级配置不能设置该菜单。已有文件变更前会创建私有 `.bak.*` 备份。默认隐藏内置模型，保留手工添加的选项，只替换描述为 `ZenMux · <模型 ID>` 的条目。`status` 统计整个菜单的配置项数，含手工项。`claude-code` 是 `claude` 的别名。
 
-### 管理 DeepSeek Harness
+### DeepSeek Harness 配置
 
 ```bash
 thinkthinking dsh switch zenmux            # 配置接入并同步模型

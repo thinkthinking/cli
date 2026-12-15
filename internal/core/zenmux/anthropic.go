@@ -18,6 +18,12 @@ type AnthropicModel struct {
 	Input         []string `json:"input_modalities" yaml:"input"`
 }
 
+// Catalog is the read-only model listing shared by the provider commands.
+type Catalog struct {
+	ModelCount int              `json:"model_count"`
+	Models     []AnthropicModel `json:"models"`
+}
+
 func ParseAnthropic(raw []byte) ([]AnthropicModel, error) {
 	var response struct {
 		Data    []AnthropicModel `json:"data"`

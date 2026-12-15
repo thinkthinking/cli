@@ -44,7 +44,7 @@ func (o *options) writer(out, diag io.Writer, command string) output.OutputWrite
 }
 func NewRootCmd() *cobra.Command { return newRoot(&options{}) }
 func newRoot(o *options) *cobra.Command {
-	root := &cobra.Command{Use: "thinkthinking", Short: "WeChat, providers and agent skills", Long: `Convert articles, create WeChat drafts, install agent skills, and manage providers for Codex, Claude Code and DeepSeek Harness.
+	root := &cobra.Command{Use: "thinkthinking", Short: "WeChat, agent config and skills", Long: `Convert articles, create WeChat drafts, install agent skills, and manage config for Codex, Claude Code and DeepSeek Harness.
 
 Run without arguments in a terminal for the interactive workspace.
 Direct commands print readable results. Pipe stdout or pass --json for automation.`, Example: `  thinkthinking

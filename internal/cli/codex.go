@@ -14,11 +14,12 @@ func newCodexCmd(o *options) *cobra.Command {
 	var preset bool
 	var authFile, outputFile string
 	cmd := &cobra.Command{
-		Use: "codex", Short: "Manage Codex providers and model catalogs",
+		Use: "codex", Short: "Codex config: switch provider, sync ZenMux models, view status",
 		Example: `  thinkthinking codex
   thinkthinking codex switch openai
   thinkthinking codex switch zenmux
   thinkthinking codex refresh
+  thinkthinking codex models
   thinkthinking codex status`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "codex", nil) },
@@ -68,7 +69,18 @@ local auth backup. ZenMux refreshes the catalog and needs ZENMUX_API_KEY at runt
 	refresh.Flags().StringVarP(&outputFile, "output", "o", "", "Write the catalog to this file instead of the default path")
 	_ = refresh.MarkFlagFilename("output", "json")
 	cmd.AddCommand(sw, refresh, &cobra.Command{
-		Use: "status", Short: "Inspect local Codex provider, catalog and auth file presence", Args: cobra.NoArgs,
+		Use: "models", Short: "Browse the live ZenMux models for Codex without writing files", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			defer stop()
+			result, err := services(cmd).Codex.Models(ctx)
+			if err != nil {
+				return output.Wrap(err, output.CodeConfigError)
+			}
+			return services(cmd).Output.Success(result)
+		},
+	}, &cobra.Command{
+		Use: "status", Short: "Inspect the local Codex configuration without contacting ZenMux", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			result, err := services(cmd).Codex.Status()
 			if err != nil {

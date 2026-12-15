@@ -52,7 +52,7 @@ func TestLeaveDuringIntro(t *testing.T) {
 	for range 5 {
 		m.Update(frameMsg{})
 	}
-	if m.tickPending || len(m.header()) != 1 {
+	if m.tickPending || m.showLogo() || !m.showMark() {
 		t.Fatal("subpage kept the intro alive")
 	}
 	key(m, tea.KeyEsc)

@@ -33,7 +33,7 @@ func TestWorkspaceNavigation(t *testing.T) {
 	})
 	key(m, tea.KeyDown)
 	key(m, tea.KeyEnter)
-	if m.title != "Codex providers" {
+	if m.title != "Codex config" {
 		t.Fatal(m.title)
 	}
 	key(m, tea.KeyEsc)
@@ -209,5 +209,92 @@ func TestCodexCancellation(t *testing.T) {
 	finish(m, c)
 	if m.busy {
 		t.Fatal("operation did not finish")
+	}
+}
+
+func TestClientMenusShareShape(t *testing.T) {
+	home := newModel(t.Context(), "home", nil, true, nil)
+	for _, entry := range []string{"codex", "claude", "dsh"} {
+		var got []string
+		m := newModel(t.Context(), entry, nil, true, func(_ context.Context, args []string) (string, error) {
+			got = args
+			return "done", nil
+		})
+		if !strings.HasSuffix(m.title, " config") || len(m.items) != 4 || !strings.Contains(home.View().Content, m.title) {
+			t.Fatalf("%s: inconsistent menu %q", entry, m.title)
+		}
+		for i, want := range []string{"refresh", "models", "status"} {
+			if m.items[i+1].label != []string{"Refresh ZenMux models", "Browse all models", "View status"}[i] {
+				t.Fatalf("%s: unexpected label %q", entry, m.items[i+1].label)
+			}
+			m.cursor = i + 1
+			finish(m, key(m, tea.KeyEnter))
+			if !reflect.DeepEqual(got, []string{entry, want}) {
+				t.Fatalf("got %v", got)
+			}
+			key(m, tea.KeyEnter)
+		}
+	}
+}
+
+func TestClientMarks(t *testing.T) {
+	for _, entry := range []string{"wechat", "settings", "theme", "codex", "switch", "claude", "claude-switch", "dsh", "dsh-switch"} {
+		for _, plain := range []bool{false, true} {
+			m := newModel(t.Context(), entry, nil, plain, func(context.Context, []string) (string, error) { return "done", nil })
+			rows := m.header()
+			view := m.View().Content
+			if len(rows) != 5 || !strings.Contains(ansi.Strip(view), brand) || strings.Contains(view, "\x1b[38;2;") == plain || strings.Count(view, "\n") >= m.height {
+				t.Fatalf("%s: missing or oversized mark:\n%s", entry, view)
+			}
+			for _, row := range rows {
+				if ansi.StringWidth(row) >= 40 {
+					t.Fatalf("%s: mark exceeds its minimum width", entry)
+				}
+			}
+			for _, item := range m.items {
+				if !strings.Contains(view, item.label) {
+					t.Fatalf("%s: mark hid %q", entry, item.label)
+				}
+			}
+			m.Update(tea.WindowSizeMsg{Width: 80, Height: 19})
+			if len(m.header()) != 1 {
+				t.Fatalf("%s: short terminal kept the mark", entry)
+			}
+			m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+			m.cursor = len(m.items) - 1
+			cmd := key(m, tea.KeyEnter)
+			if len(m.header()) != 1 {
+				t.Fatalf("%s: mark shown while busy", entry)
+			}
+			finish(m, cmd)
+			if len(m.header()) != 1 || !strings.Contains(m.View().Content, "done") {
+				t.Fatalf("%s: mark crowded the result", entry)
+			}
+		}
+	}
+	if m := newModel(t.Context(), "convert", nil, true, nil); len(m.header()) != 1 {
+		t.Fatal("unrelated page gained a mark")
+	}
+	for name, l := range logos {
+		for _, row := range l.rows {
+			if strings.TrimRight(row, " ") != row || strings.Trim(row, " ⠀") == "" {
+				t.Fatalf("%s: untrimmed or empty row %q", name, row)
+			}
+		}
+	}
+}
+
+func TestMenuIcons(t *testing.T) {
+	for _, entry := range []string{"home", "wechat", "settings", "theme", "codex", "switch", "claude", "claude-switch", "dsh", "dsh-switch"} {
+		for _, plain := range []bool{false, true} {
+			m := newModel(t.Context(), entry, nil, plain, nil)
+			view := ansi.Strip(m.View().Content)
+			for _, item := range m.items {
+				glyph := m.icon(item.label)
+				if glyph == "" || ansi.StringWidth(glyph) != 1 || !strings.Contains(view, glyph+"  "+item.label) {
+					t.Fatalf("%s: %q has no single-cell icon:\n%s", entry, item.label, view)
+				}
+			}
+		}
 	}
 }

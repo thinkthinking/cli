@@ -57,6 +57,9 @@ func (m *model) showLogo() bool {
 }
 
 func (m *model) header() []string {
+	if m.showMark() {
+		return m.mark()
+	}
 	if !m.showLogo() {
 		return []string{"  " + m.accent(brand)}
 	}

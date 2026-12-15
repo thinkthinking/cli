@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md) · **English**
 
-> A local CLI toolbox for agents, scripts, and developers. Install agent skills, publish WeChat drafts, and manage providers for Codex, Claude Code and DeepSeek Harness.
+> A local CLI toolbox for agents, scripts, and developers. Install agent skills, publish WeChat drafts, and manage config for Codex, Claude Code and DeepSeek Harness.
 
 [![release](https://img.shields.io/github/v/release/thinkthinking/cli)](https://github.com/thinkthinking/cli/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -74,7 +74,7 @@ To pin a release, set `THINKTHINKING_VERSION` before `bash` (for example, `THINK
 
 **Workspace controls:** ↑/↓ or j/k to move, Enter to select, Esc to go back, q to quit a menu. You can navigate during the opening animation. Small terminals use a compact header. Use `--no-color` or set `NO_COLOR=1` to disable colors in both the workspace and direct commands.
 
-Open **WeChat publishing** (or run `thinkthinking wechat`) for article conversion, HTML preview/export, draft creation, default themes, settings, configuration paths and initialization. Codex, Claude Code and DeepSeek Harness have their own provider menus. Draft creation asks for confirmation. Selecting a provider or a model refresh runs the operation immediately. Scroll long results with ↑/↓ and press Enter to return.
+Open **WeChat publishing** (or run `thinkthinking wechat`) for article conversion, HTML preview/export, draft creation, default themes, settings, configuration paths and initialization. **Codex config**, **Claude Code config** and **DeepSeek Harness config** share one menu layout (set up a provider, refresh ZenMux models, browse all models, view status) and show the product mark on terminals of at least 40×20. Draft creation asks for confirmation. Selecting a provider or a model refresh runs the operation immediately. Scroll long results with ↑/↓ and press Enter to return.
 
 **Output contract:** A terminal gets readable text, with errors on stderr. Piped or redirected stdout gets one JSON envelope, including on errors (nonzero exit). `--json` forces JSON even in a pseudo-terminal, `--pretty` requests indented JSON, and `--text` forces text through a pipe. The workspace never opens in JSON mode or without an interactive terminal. Help and shell completions remain plain text.
 
@@ -116,6 +116,7 @@ thinkthinking draft article.md \
 | `thinkthinking codex` | Choose an operation and provider interactively |
 | `thinkthinking codex switch zenmux\|openai` | Switch Codex provider configuration without logging in |
 | `thinkthinking codex refresh` | Refresh the ZenMux catalog without switching providers |
+| `thinkthinking codex models` | Browse the live ZenMux models Codex can use without writing files |
 | `thinkthinking codex status` | Inspect the root provider, catalog, and auth file presence |
 | `thinkthinking claude` | Open the Claude Code workspace |
 | `thinkthinking claude models` | Browse the full live ZenMux Anthropic catalog without writing files |
@@ -125,6 +126,7 @@ thinkthinking draft article.md \
 | `thinkthinking dsh` | Open the DeepSeek Harness workspace |
 | `thinkthinking dsh switch zenmux` | Configure ZenMux and sync models without changing the default model |
 | `thinkthinking dsh refresh` | Refresh only the existing ZenMux model list |
+| `thinkthinking dsh models` | Browse the live ZenMux models for DeepSeek Harness without writing files |
 | `thinkthinking dsh status [--patch-file <file>]` | Inspect the local ZenMux route and model list |
 | `thinkthinking skills` | Select skills, review sources and choose where to install |
 | `thinkthinking skills list` | Read the current catalog without installing |
@@ -181,7 +183,7 @@ thinkthinking skills remove --scope project cloudflare --yes  # Apply
 
 Update and removal take explicit skill names and scope. `update` reinstalls from the HTTPS source and ref recorded in the skills lock, not from the current catalog. Both commands refuse untracked skills and independent Claude Code copies or conflicting links. They also refuse locally edited or unverifiable project skills. The global lock cannot verify local edits, so back up any customizations before refreshing or removing a global skill. Removal only touches the named universal folders, matching Claude Code links and lock entries; it does not traverse other agent directories.
 
-### Manage Codex
+### Codex config
 
 ```bash
 thinkthinking codex
@@ -197,7 +199,7 @@ thinkthinking codex switch openai --auth-file /private/path/openai.json
 - Switching back to OpenAI restores a valid, nonempty JSON object from `CODEX_HOME/auth.json.bck` or `--auth-file` and removes only the ZenMux selectors. Prepare your own trusted backup and never share or commit authentication files.
 - The catalog is written to `CODEX_HOME/model-catalogs/zenmux.json` with a `.source.json` snapshot. `thinkthinking codex refresh --output <file>` writes to a different path without changing Codex's config reference. Changed account files receive private `.bak.*` backups.
 
-### Manage Claude Code
+### Claude Code config
 
 ```bash
 thinkthinking claude models             # public catalog, no key required
@@ -210,7 +212,7 @@ thinkthinking claude status
 - If you followed the [ZenMux shell setup](https://zenmux.ai/docs/best-practices/claude-code.html), use **refresh**. It only updates the picker. Otherwise, **switch zenmux** sets `ANTHROPIC_BASE_URL` and uses [`apiKeyHelper`](https://code.claude.com/docs/en/settings-reference#apikeyhelper) to read `ZENMUX_API_KEY` at runtime for new setups. It masks shell `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` in the settings file, not the shell. It does not copy the key or replace a different helper.
 - The target is `~/.claude/settings.json` or `$CLAUDE_CONFIG_DIR/settings.json`. Use `--settings-file <path>` for a separate file, then `claude --settings <path>`; project settings cannot supply the picker. Changed existing files get a private `.bak.*` backup. The picker hides built-in options by default, keeps manual entries and replaces entries whose description is `ZenMux · <model ID>`. `status` counts all picker options, including custom ones. `claude-code` is an alias for `claude`.
 
-### Manage DeepSeek Harness
+### DeepSeek Harness config
 
 ```bash
 thinkthinking dsh switch zenmux

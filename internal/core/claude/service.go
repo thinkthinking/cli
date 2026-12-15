@@ -33,12 +33,7 @@ func settingsPath(path string) (string, error) {
 	return configfile.AbsolutePath(path)
 }
 
-type Catalog struct {
-	ModelCount int                     `json:"model_count"`
-	Models     []zenmux.AnthropicModel `json:"models"`
-}
-
-func (s *Service) Models(ctx context.Context) (*Catalog, error) {
+func (s *Service) Models(ctx context.Context) (*zenmux.Catalog, error) {
 	raw, err := s.download(ctx, zenmux.AnthropicModelsURL)
 	if err != nil {
 		return nil, err
@@ -47,7 +42,7 @@ func (s *Service) Models(ctx context.Context) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Catalog{ModelCount: len(models), Models: models}, nil
+	return &zenmux.Catalog{ModelCount: len(models), Models: models}, nil
 }
 
 type Result struct {
