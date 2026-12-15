@@ -67,7 +67,7 @@ Releases are driven by `.github/workflows/release.yml` via `workflow_dispatch` (
 
 ## Commit & Pull Request Guidelines
 
-Follow Conventional Commits from history, e.g. `feat(claude): ...`, `fix(skills): ...`, or `feat(cli)!: ...` for breaking changes. Changelog generation filters `chore`, `docs`, `test`, `ci`, `build`, and `style` commits. Keep pull requests focused and include a behavior summary, linked issue when available, verification commands/results, and terminal captures or screenshots for visible TUI/CLI changes.
+Follow Conventional Commits from history, e.g. `feat(claude): ...`, `fix(skills): ...`, or `feat(cli)!: ...` for breaking changes. Changelog generation filters `chore`, `docs`, `test`, `ci`, `build`, and `style` commits. Keep pull requests focused and include a behavior summary, linked issue when available, verification commands/results, and terminal captures or screenshots for visible TUI/CLI changes. When asked to commit code, push the resulting commit(s) to the remote by default unless told otherwise.
 
 ## Security & Configuration Tips
 
