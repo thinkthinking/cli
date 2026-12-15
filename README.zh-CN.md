@@ -487,7 +487,7 @@ make snapshot   # 本地试构建跨平台产物
 
 ## 发版
 
-推送到 `master` 会自动触发 GitHub Actions 的 `release` workflow。workflow 根据上次 tag 以来的 Conventional Commits 自动判断版本号（breaking → major，`feat` → minor，其余 → patch），更新 `npm/package/package.json` 的版本号、根据上次 tag 以来的提交更新 `CHANGELOG.md`、提交改动并创建与版本号一致的 `vX.Y.Z` tag，随后在同一个 run 中执行 GoReleaser 和 npm 发布。
+推送到 `master` 会自动触发 GitHub Actions 的 `release` workflow。workflow 根据上次 tag 以来的 Conventional Commits 自动判断版本号（breaking → major，`feat` → minor，其余 → patch），更新 `npm/package/package.json` 的版本号、根据上次 tag 以来的提交更新 `CHANGELOG.md`、提交改动并创建与版本号一致的 `vX.Y.Z` tag，随后在同一个 run 中执行 GoReleaser 和 npm 发布。如果本次推送只有不面向用户的提交（如 `docs`、`chore`、`ci`、`test`、`build`、`style`），则跳过发版。
 
 也可以在 GitHub 页面手动运行 workflow（选择 `master` 分支并选择 `patch`、`minor` 或 `major`），或直接在 `version` 输入框中填写版本号，或先手动修改 `npm/package/package.json` 的版本；tag 会始终与版本号一致。手动推送 `vX.Y.Z` tag 仍会触发构建和发布。
 

@@ -63,7 +63,7 @@ Use Go's standard `testing` package with tests beside their package. Prefer tabl
 
 ## Release Process
 
-Releases are driven by `.github/workflows/release.yml` on pushes to `master` (automatic bump from Conventional Commits: breaking → major, `feat` → minor, otherwise patch), via `workflow_dispatch` (bump: patch/minor/major, optional explicit version), or on a tag push. `scripts/prepare-release.mjs` computes the next version from the latest `v*` tag and `npm/package/package.json`, updates `package.json` and `optionalDependencies`, and generates `CHANGELOG.md` entries from Conventional Commits since the last tag. A manually raised version in `npm/package/package.json` is preserved. The workflow commits and tags `vX.Y.Z`, then runs GoReleaser and npm publish.
+Releases are driven by `.github/workflows/release.yml` on pushes to `master` (automatic bump from Conventional Commits: breaking → major, `feat` → minor, otherwise patch; pushes with no user-facing changelog entries are skipped), via `workflow_dispatch` (bump: patch/minor/major, optional explicit version), or on a tag push. `scripts/prepare-release.mjs` computes the next version from the latest `v*` tag and `npm/package/package.json`, updates `package.json` and `optionalDependencies`, and generates `CHANGELOG.md` entries from Conventional Commits since the last tag. A manually raised version in `npm/package/package.json` is preserved. The workflow commits and tags `vX.Y.Z`, then runs GoReleaser and npm publish.
 
 ## Commit & Pull Request Guidelines
 

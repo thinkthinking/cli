@@ -36,7 +36,9 @@ jobs:
         run: go test -race ./...
 
       - name: Dry-run release preparation
-        run: DRY_RUN=1 BUMP=auto node scripts/prepare-release.mjs
+        run: |
+          DRY_RUN=1 BUMP=patch node scripts/prepare-release.mjs
+          DRY_RUN=1 BUMP=auto node scripts/prepare-release.mjs
 
       - name: Exercise the real terminal UI and output modes
         run: |

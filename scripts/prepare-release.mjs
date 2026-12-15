@@ -7,14 +7,15 @@
 // Environment:
 //   BUMP     patch | minor | major | auto (default: patch), used when package.json
 //            still matches the latest tag. auto derives the bump from Conventional
-//            Commits since the last tag: breaking -> major, feat -> minor, else patch.
+//            Commits since the last tag: breaking -> major, feat -> minor, else patch,
+//            and skips the release when there are no user-facing changelog entries.
 //   VERSION  Optional explicit version without "v". Must be greater than the
 //            latest tag.
 //   DRY_RUN  Set to 1 to print the planned changes without writing files.
 //
 // A manually raised version in npm/package/package.json (higher than the latest
 // tag) is respected as-is, which keeps large version jumps explicit.
-// When GITHUB_OUTPUT is set, writes version, tag and previous_tag outputs.
+// When GITHUB_OUTPUT is set, writes version, tag, previous_tag and released outputs.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -151,9 +152,8 @@ function detectBump(previousTag) {
   return detected;
 }
 
-function updateChangelog(version, previousTag) {
+function updateChangelog(version, entries) {
   const date = new Date().toISOString().slice(0, 10);
-  const entries = collectChangelogEntries(previousTag);
   const bullets = entries.length > 0 ? entries : ["- No user-facing changes."];
   const section = `## ${version} · ${date}\n\n${bullets.join("\n")}\n`;
 
@@ -188,6 +188,27 @@ function main() {
   }
 
   const explicit = (process.env.VERSION || "").trim().replace(/^v/, "");
+  const entries = collectChangelogEntries(previousTag);
+  // Automatic releases on pushes to master skip docs/CI-only changes; manual
+  // releases and manually raised package versions still release as requested.
+  if (
+    bump === "auto" &&
+    !explicit &&
+    baseVersion &&
+    compareSemver(pkgVersion, baseVersion) === 0 &&
+    entries.length === 0
+  ) {
+    console.log(`[prepare-release] no user-facing changes since ${previousTag}; skipping release`);
+    if (process.env.GITHUB_OUTPUT) {
+      fs.appendFileSync(
+        process.env.GITHUB_OUTPUT,
+        `released=false\nprevious_tag=${previousTag}\n`,
+        "utf8"
+      );
+    }
+    return;
+  }
+
   let next;
 
   if (explicit) {
@@ -227,7 +248,7 @@ function main() {
     if (!DRY_RUN || reachable) fail(`tag ${tag} already exists`);
   }
 
-  const changelog = updateChangelog(nextText, previousTag);
+  const changelog = updateChangelog(nextText, entries);
 
   pkg.version = nextText;
   if (pkg.optionalDependencies) {
@@ -248,7 +269,7 @@ function main() {
   if (process.env.GITHUB_OUTPUT) {
     fs.appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `version=${nextText}\ntag=${tag}\nprevious_tag=${previousTag}\n`,
+      `version=${nextText}\ntag=${tag}\nprevious_tag=${previousTag}\nreleased=true\n`,
       "utf8"
     );
   }
