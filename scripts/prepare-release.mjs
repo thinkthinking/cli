@@ -5,8 +5,9 @@
 //   - prepend a CHANGELOG.md section generated from commits since the last tag
 //
 // Environment:
-//   BUMP     patch | minor | major (default: patch), used when package.json
-//            still matches the latest tag.
+//   BUMP     patch | minor | major | auto (default: patch), used when package.json
+//            still matches the latest tag. auto derives the bump from Conventional
+//            Commits since the last tag: breaking -> major, feat -> minor, else patch.
 //   VERSION  Optional explicit version without "v". Must be greater than the
 //            latest tag.
 //   DRY_RUN  Set to 1 to print the planned changes without writing files.
@@ -129,6 +130,25 @@ function collectChangelogEntries(previousTag) {
   return entries;
 }
 
+function detectBump(previousTag) {
+  const range = previousTag ? `${previousTag}..HEAD` : "HEAD";
+  const raw = execFileSync("git", ["log", range, "--no-merges", "--format=%s%x1f%b%x1e"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  let detected = "patch";
+  for (const record of raw.split("\x1e")) {
+    const trimmed = record.replace(/^\n+/, "");
+    if (!trimmed.trim()) continue;
+    const [subject, body = ""] = trimmed.split("\x1f");
+    if (!subject) continue;
+    const conventional = /^([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/.exec(subject.trim());
+    if ((conventional && conventional[3]) || /BREAKING[ -]CHANGE:/i.test(body)) return "major";
+    if (conventional && conventional[1].toLowerCase() === "feat") detected = "minor";
+  }
+  return detected;
+}
+
 function updateChangelog(version, previousTag) {
   const date = new Date().toISOString().slice(0, 10);
   const entries = collectChangelogEntries(previousTag);
@@ -161,7 +181,9 @@ function main() {
   const previousTag = latest?.tag || "";
   const baseVersion = latest?.version || null;
   const bump = (process.env.BUMP || "patch").trim().toLowerCase();
-  if (!BUMP_TYPES.has(bump)) fail(`invalid BUMP="${bump}" (use patch, minor or major)`);
+  if (!BUMP_TYPES.has(bump) && bump !== "auto") {
+    fail(`invalid BUMP="${bump}" (use patch, minor, major or auto)`);
+  }
 
   const explicit = (process.env.VERSION || "").trim().replace(/^v/, "");
   let next;
@@ -184,7 +206,9 @@ function main() {
       // The version was advanced manually (for example a major bump).
       next = pkgVersion;
     } else {
-      next = bumpVersion(baseVersion, bump);
+      const bumpType = bump === "auto" ? detectBump(previousTag) : bump;
+      if (bumpType !== bump) console.log(`[prepare-release] auto bump: ${bumpType}`);
+      next = bumpVersion(baseVersion, bumpType);
     }
   }
 

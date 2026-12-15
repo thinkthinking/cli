@@ -1,12 +1,14 @@
 name: release
 
 # 发版流程：
-#   1. 在 GitHub Actions 页面手动运行本 workflow，选择 patch / minor / major
-#      （或填写显式 VERSION）。prepare 会自动计算版本号、更新
+#   1. push 到 master 自动触发 prepare：根据上次 tag 以来的 Conventional Commits
+#      自动判断版本号（breaking -> major，feat -> minor，其余 -> patch），更新
 #      npm/package/package.json 与 CHANGELOG.md、提交并打上同版本 tag vX.Y.Z。
-#   2. 同一个 run 里继续执行 GoReleaser 与 npm 发布，无需额外触发。
-#      （GITHUB_TOKEN 推送的 tag 不会再次触发 workflow，所以这里用 needs 串联。）
-#   3. 仍保留 push tag 触发，用于手动推送 tag 或重跑发布构建。
+#   2. 也可以在 GitHub Actions 页面手动运行本 workflow，选择 patch / minor / major
+#      （或填写显式 VERSION）。
+#   3. 同一个 run 里继续执行 GoReleaser 与 npm 发布，无需额外触发。
+#      （GITHUB_TOKEN 推送的 commit / tag 不会再次触发 workflow，所以这里用 needs 串联。）
+#   4. 仍保留 push tag 触发，用于手动推送 tag 或重跑发布构建。
 #
 # 大版本也可以先手动把 npm/package/package.json 的 version 改成新版本号再运行
 # workflow，脚本会沿用该版本号并生成同名 tag，保证 tag 与版本号一致。
@@ -23,6 +25,8 @@ on:
         required: false
         default: ""
   push:
+    branches:
+      - master
     tags:
       - "v*"
 
@@ -34,9 +38,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 第一步（仅手动触发）：递增版本号、生成 changelog、提交并打 tag。
+  # 第一步：递增版本号、生成 changelog、提交并打 tag。
+  # push 到 master 或手动触发时运行；tag push 时跳过，直接进入构建。
   prepare:
-    if: github.event_name == 'workflow_dispatch'
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       github.ref_name == github.event.repository.default_branch &&
+       !startsWith(github.event.head_commit.message, 'chore(release):'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -58,7 +67,7 @@ jobs:
       - name: Bump version, update changelog, commit and tag
         id: release
         env:
-          BUMP: ${{ github.event.inputs.bump }}
+          BUMP: ${{ github.event.inputs.bump || 'auto' }}
           VERSION: ${{ github.event.inputs.version }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
@@ -88,10 +97,13 @@ jobs:
           echo "released ${TAG}"
 
   # 第二步：GoReleaser 构建 5 平台二进制并创建 GitHub Release。
-  # 手动触发时使用 prepare 刚推送的 tag；tag push 时使用当前 tag。
+  # prepare 运行时使用其刚推送的 tag；tag push 时使用当前 tag。
   goreleaser:
     needs: prepare
-    if: github.event_name == 'push' || needs.prepare.result == 'success'
+    if: |
+      always() &&
+      (needs.prepare.result == 'success' ||
+       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -142,13 +154,13 @@ jobs:
           registry-url: "https://registry.npmjs.org"
 
       - name: Resolve version
-        # 手动触发用 prepare 输出的版本；tag push 用 GITHUB_REF_NAME（去 v 前缀）。
+        # prepare 运行过（push master 或手动触发）用其输出的版本；tag push 用 GITHUB_REF_NAME。
         id: ver
         env:
           PREPARED_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ -n "${PREPARED_VERSION}" ]; then
             VERSION="${PREPARED_VERSION}"
           else
             VERSION="${GITHUB_REF_NAME#v}"

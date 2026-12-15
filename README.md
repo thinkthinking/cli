@@ -301,9 +301,9 @@ make snapshot  # build cross-platform release artifacts locally
 
 ## Releasing
 
-Releases run from the GitHub Actions `release` workflow (Run workflow on `master`). Choose `patch`, `minor` or `major`; the workflow bumps the version in `npm/package/package.json`, prepends entries from commits since the last tag to `CHANGELOG.md`, commits, and creates a matching `vX.Y.Z` tag. GoReleaser and the npm publish then run in the same workflow run.
+Pushing to `master` automatically runs the GitHub Actions `release` workflow. The workflow derives the next version from Conventional Commits since the last tag (breaking → major, `feat` → minor, otherwise patch), bumps `npm/package/package.json`, prepends entries to `CHANGELOG.md`, commits, and creates a matching `vX.Y.Z` tag. GoReleaser and the npm publish then run in the same workflow run.
 
-For a major version you can also explicitly enter the version in the `version` input, or raise `npm/package/package.json` yourself before running the workflow; the tag always matches the version. Pushing a `vX.Y.Z` tag manually still triggers the build and publish jobs.
+You can also run the workflow manually on `master` and choose `patch`, `minor` or `major`, or enter an explicit version in the `version` input (or raise `npm/package/package.json` yourself); the tag always matches the version. Pushing a `vX.Y.Z` tag manually still triggers the build and publish jobs.
 
 ## Roadmap
 
