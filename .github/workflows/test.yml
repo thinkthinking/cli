@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          # prepare-release 需要完整历史和 v* tag 来计算下一个版本号。
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v6
