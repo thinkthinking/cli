@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 · 2026-12-15
+
+- No user-facing changes.
+
 ## 0.8.0 · 2026-12-15
 
 - **cli:** Add model browsing and unify provider config menus
