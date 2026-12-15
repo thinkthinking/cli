@@ -14,6 +14,8 @@ import (
 func TestOutputModes(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("CODEX_HOME", t.TempDir())
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	t.Setenv("ANTHROPIC_BASE_URL", "")
 	patch := filepath.Join(t.TempDir(), "missing patch.yml")
 	t.Setenv("WECHAT_APP_SECRET", "do-not-leak-this-secret")
 	for _, tc := range []struct {
@@ -29,6 +31,11 @@ func TestOutputModes(t *testing.T) {
 		{[]string{"upgrade", "unexpected"}, 1, true, "INVALID_INPUT"},
 		{[]string{"--text", "unknown"}, 1, false, "unknown command"}, {[]string{"codex", "switch", "openai"}, 1, true, "FILE_NOT_FOUND"}, {[]string{"tui", "--json"}, 1, true, "interactive terminal"}, {[]string{"codex", "--json"}, 1, true, "interactive terminal"},
 		{[]string{"dsh", "switch", "zenmux", "--dry-run", "--patch-file", patch}, 1, true, "unknown flag"},
+		{[]string{"claude", "--json"}, 1, true, "interactive terminal"},
+		{[]string{"claude", "switch", "other"}, 1, true, "INVALID_INPUT"},
+		{[]string{"claude", "status", "--settings-file="}, 1, true, "needs a path"},
+		{[]string{"claude", "refresh"}, 1, true, "claude switch zenmux"},
+		{[]string{"--text", "claude", "status"}, 0, false, "Claude Code status"},
 		{[]string{"dsh", "--json"}, 1, true, "interactive terminal"},
 		{[]string{"dsh", "switch"}, 1, true, "interactive terminal"},
 		{[]string{"codex", "refresh"}, 1, true, "FILE_NOT_FOUND"},

@@ -318,8 +318,12 @@ func (m *model) View() tea.View {
 				line("  " + m.dim(s))
 			}
 		}
-		line("")
-		rows := max(1, m.height-len(header)-len(notes)-7)
+		rows := m.height - len(header) - len(notes) - 7
+		if rows < len(m.items) {
+			rows = max(1, rows+1) // Trade the spacer for another visible item on short terminals.
+		} else {
+			line("")
+		}
 		first := max(0, m.cursor-rows+1)
 		for i := first; i < min(len(m.items), first+rows); i++ {
 			if i > first && rows >= 2*len(m.items)-1 {

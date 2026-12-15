@@ -50,7 +50,7 @@ func (s *Service) Sync(ctx context.Context, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := s.download(ctx, baseURL+"/v1/models")
+	raw, err := s.download(ctx, zenmux.AnthropicModelsURL)
 	if err != nil {
 		return nil, err
 	}

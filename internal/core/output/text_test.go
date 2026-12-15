@@ -17,6 +17,8 @@ func TestTerminalText(t *testing.T) {
 		{"draft", "Draft created in WeChat", map[string]any{"title": "Post", "media_id": "123"}},
 		{"list", "Configuration", map[string]any{"wechat": map[string]any{"app_id": "wx123"}}},
 		{"switch", "Codex operation complete", map[string]any{"provider": "openai"}},
+		{"claude", "Claude Code operation complete", map[string]any{"model_count": 164}},
+		{"claude-models", "openai/test", map[string]any{"models": []map[string]string{{"id": "openai/test", "display_name": "OpenAI: Test"}}}},
 		{"dsh", "DeepSeek Harness operation complete", map[string]any{"model_count": 17}},
 		{"skills", "Skills installed · 2", map[string]any{"path": "example", "installed": []string{"one", "two"}}},
 		{"upgrade", "Upgraded thinkthinking 1.0.0 → 1.1.0", map[string]any{"status": "upgraded", "current_version": "1.0.0", "latest_version": "1.1.0", "path": "example"}},

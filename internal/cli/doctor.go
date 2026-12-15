@@ -78,8 +78,12 @@ func newDoctorCmd(o *options) *cobra.Command {
 				checks = append(checks, doctorCheck{Name: "wechat", Status: "info", Message: "Draft credentials are not configured; Markdown conversion does not need them"})
 			}
 			codexStatus, codexErr := s.Codex.Status()
+			claudeStatus, claudeErr := s.Claude.Status("")
 			dshStatus, dshErr := s.DSH.Status(dsh.DefaultPatch)
-			checks = append(checks, localConfigCheck("codex", codexStatus.ConfigFile, codexStatus.ConfigState, codexErr), localConfigCheck("dsh", dshStatus.ConfigFile, dshStatus.ConfigState, dshErr))
+			checks = append(checks,
+				localConfigCheck("codex", codexStatus.ConfigFile, codexStatus.ConfigState, codexErr),
+				localConfigCheck("claude", claudeStatus.ConfigFile, claudeStatus.ConfigState, claudeErr),
+				localConfigCheck("dsh", dshStatus.ConfigFile, dshStatus.ConfigState, dshErr))
 			warnings := 0
 			for _, check := range checks {
 				if check.Status == "warning" {

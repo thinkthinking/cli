@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 · 2026-12-15
+
+- Add Claude Code to the workspace and CLI: browse the ZenMux Anthropic catalog, configure the gateway, refresh `/model`, and inspect local status without changing the default model.
+
 ## 0.6.0 · 2026-12-14
 
 - Add Cloudflare (`void`, `cloudflare`) and Vercel (`vercel-react-best-practices`, `web-design-guidelines`) groups to the skills catalog.

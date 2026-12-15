@@ -122,6 +122,25 @@ func (w *textWriter) Success(value any) error {
 		delete(m, "created")
 	case "switch", "refresh":
 		success("Codex operation complete")
+	case "claude":
+		success("Claude Code operation complete")
+		m["hint"] = "Restart Claude Code 2.1.242+ and open /model."
+	case "claude-status":
+		fmt.Fprintln(&b, p.paint(iris, "Claude Code status · local configuration"))
+	case "claude-models":
+		models, _ := m["models"].([]any)
+		fmt.Fprintf(&b, "%s · %d\n", p.paint(iris, "ZenMux models for Claude Code"), len(models))
+		for _, entry := range models {
+			row, _ := entry.(map[string]any)
+			id := Printable(fmt.Sprint(row["id"]))
+			name := Printable(fmt.Sprint(row["display_name"]))
+			fmt.Fprint(&b, "  "+p.paint(mint, id))
+			if name != id {
+				fmt.Fprint(&b, "  "+name)
+			}
+			b.WriteByte('\n')
+		}
+		m = nil
 	case "dsh":
 		success("DeepSeek Harness operation complete")
 	case "codex-status":

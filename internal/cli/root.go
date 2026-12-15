@@ -44,12 +44,13 @@ func (o *options) writer(out, diag io.Writer, command string) output.OutputWrite
 }
 func NewRootCmd() *cobra.Command { return newRoot(&options{}) }
 func newRoot(o *options) *cobra.Command {
-	root := &cobra.Command{Use: "thinkthinking", Short: "WeChat, providers and agent skills", Long: `Convert articles, create WeChat drafts, install agent skills, and manage providers for Codex and DeepSeek Harness.
+	root := &cobra.Command{Use: "thinkthinking", Short: "WeChat, providers and agent skills", Long: `Convert articles, create WeChat drafts, install agent skills, and manage providers for Codex, Claude Code and DeepSeek Harness.
 
 Run without arguments in a terminal for the interactive workspace.
 Direct commands print readable results. Pipe stdout or pass --json for automation.`, Example: `  thinkthinking
   thinkthinking convert article.md --preview
   thinkthinking codex switch openai
+  thinkthinking claude switch zenmux
   thinkthinking dsh switch zenmux
   thinkthinking skills
   thinkthinking doctor
@@ -60,11 +61,12 @@ Direct commands print readable results. Pipe stdout or pass --json for automatio
 			name := cmd.Name()
 			if cmd.HasParent() {
 				switch cmd.Parent().Name() {
-				case "dsh", "codex":
-					if name == "status" {
-						name = cmd.Parent().Name() + "-status"
-					} else if cmd.Parent().Name() == "dsh" {
-						name = "dsh"
+				case "claude", "dsh", "codex":
+					parent := cmd.Parent().Name()
+					if name == "status" || name == "models" {
+						name = parent + "-" + name
+					} else if parent != "codex" {
+						name = parent
 					}
 				case "skills":
 					if name == "list" || name == "install" {
@@ -108,11 +110,11 @@ Direct commands print readable results. Pipe stdout or pass --json for automatio
 	root.MarkFlagsMutuallyExclusive("text", "json")
 	root.MarkFlagsMutuallyExclusive("text", "pretty")
 	root.Flags().BoolVarP(&o.version, "version", "v", false, "Show build information")
-	root.AddCommand(newInitCmd(), newConfigCmd(o), newWeChatCmd(o), newCodexCmd(o), newDSHCmd(o), newSkillsCmd(o), newUpgradeCmd(o), newDoctorCmd(o), newUninstallCmd(), newConvertCmd(), newDraftCmd(), &cobra.Command{Use: "tui", Short: "Open the interactive workspace", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "home", nil) }})
+	root.AddCommand(newInitCmd(), newConfigCmd(o), newWeChatCmd(o), newCodexCmd(o), newDSHCmd(o), newClaudeCmd(o), newSkillsCmd(o), newUpgradeCmd(o), newDoctorCmd(o), newUninstallCmd(), newConvertCmd(), newDraftCmd(), &cobra.Command{Use: "tui", Short: "Open the interactive workspace", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error { return launch(cmd, o, "home", nil) }})
 	root.AddGroup(&cobra.Group{ID: "work", Title: "Workflows:"}, &cobra.Group{ID: "manage", Title: "Configuration and tools:"})
 	for _, cmd := range root.Commands() {
 		switch cmd.Name() {
-		case "tui", "wechat", "convert", "draft", "codex", "dsh", "skills":
+		case "tui", "wechat", "convert", "draft", "codex", "dsh", "claude", "skills":
 			cmd.GroupID = "work"
 		default:
 			cmd.GroupID = "manage"

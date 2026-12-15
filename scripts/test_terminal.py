@@ -162,6 +162,12 @@ def main():
             (b'\x1b[B', b'Replace the model list'), (b'\r', b'ZenMux is not configured'),
             (b'q', b'\x1b[?1049l')])
         assert not Path(home, '.dsh').exists()
+        profile = Path(home, 'alternate settings.json')
+        profile.write_text('{"modelPicker":{"options":[{"model":"custom"}]}}')
+        session(binary, env, ['claude', '--settings-file', str(profile)], [(None, b'Browse all models'),
+            (b'\x1b[A', b'Inspect the local configuration'), (b'\r', b'model count: 1'),
+            (b'q', b'\x1b[?1049l')])
+        assert not Path(home, '.claude').exists()
         test_skills(binary, env)
     print('Terminal smoke tests passed.')
 

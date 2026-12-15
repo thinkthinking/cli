@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 
 	"github.com/thinkthinking/cli/internal/config"
+	"github.com/thinkthinking/cli/internal/core/claude"
 	"github.com/thinkthinking/cli/internal/core/clipboard"
 	"github.com/thinkthinking/cli/internal/core/codex"
 	"github.com/thinkthinking/cli/internal/core/dsh"
@@ -40,6 +41,7 @@ type Options struct {
 type Container struct {
 	Logger *slog.Logger
 	Output output.OutputWriter
+	Claude *claude.Service
 	Codex  *codex.Service
 	DSH    *dsh.Service
 
@@ -72,6 +74,7 @@ func New(opts Options) *Container {
 
 	c := &Container{
 		Logger: logger,
+		Claude: claude.NewService(),
 		Codex:  codex.NewService(),
 		DSH:    dsh.NewService(),
 		Output: output.NewJSONWriter(opts.Stdout, opts.Pretty),

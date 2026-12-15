@@ -43,6 +43,7 @@ func (m *model) section(id string) page {
 			goTo("WeChat publishing", "Convert articles, create drafts and customize WeChat settings.", "wechat"),
 			goTo("Codex providers", "Switch provider or refresh the model catalog.", "codex"),
 			goTo("DeepSeek Harness", "Configure ZenMux or refresh its model list.", "dsh"),
+			goTo("Claude Code", "Configure ZenMux or browse all models for /model.", "claude"),
 			goTo("Install skills", "Choose skills from the catalog and install globally or in this project.", "skills"),
 			run("Build information", "Show the version and commit of this binary.", "--version"),
 		)
@@ -89,6 +90,15 @@ func (m *model) section(id string) page {
 			run("OpenAI", "Restore your trusted local authentication backup.", "codex", "switch", "openai"),
 			run("ZenMux", "Refresh the catalog and set the Responses provider.", "codex", "switch", "zenmux"),
 		)
+	case "claude":
+		return menu("Claude Code", "Use /model in Claude Code 2.1.242+. Already using ZenMux? Choose Refresh.",
+			run("Configure ZenMux", "Set the gateway, use ZENMUX_API_KEY and sync the picker.", "claude", "switch", "zenmux"),
+			run("Refresh ZenMux models", "Update /model without changing credentials or the default.", "claude", "refresh"),
+			run("Browse all models", "Fetch the live ZenMux list without writing settings.", "claude", "models"),
+			run("View status", "Inspect the local configuration without a network request.", "claude", "status"))
+	case "claude-switch":
+		return menu("Claude Code", "Choose the provider to configure.",
+			run("ZenMux", "Set the gateway, use ZENMUX_API_KEY and sync the picker.", "claude", "switch", "zenmux"))
 	case "dsh":
 		return menu("DeepSeek Harness", "Manage ZenMux without changing your default model.",
 			run("Configure ZenMux", "Set up Anthropic Messages and refresh the model list.", "dsh", "switch", "zenmux"),

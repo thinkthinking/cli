@@ -15,6 +15,7 @@ func TestDiagnosticCommandsDontRevealCredentials(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("CODEX_HOME", codex)
+	t.Setenv("CLAUDE_CONFIG_DIR", home)
 	t.Setenv("ZENMUX_API_KEY", "secret-key-in-environment")
 	t.Setenv("WECHAT_APP_SECRET", "secret-wechat-in-environment")
 	t.Chdir(t.TempDir())
@@ -23,6 +24,7 @@ func TestDiagnosticCommandsDontRevealCredentials(t *testing.T) {
 	}
 	patch := filepath.Join(home, "test.yml")
 	files := map[string]string{
+		filepath.Join(home, "settings.json"): `{"env":{"ANTHROPIC_AUTH_TOKEN":"secret-claude"},"modelPicker":{"options":[{"model":"secret-model"}]}}`,
 		filepath.Join(codex, "config.toml"): `model_provider = "zenmux"
 model = "example-model"
 model_catalog_json = "catalog.json"
@@ -49,6 +51,8 @@ api_key = "secret-provider-in-toml"
 		args []string
 		want string
 	}{
+		{[]string{"claude", "status"}, `"model_count":1`},
+		{[]string{"claude-code", "status", "--settings-file", filepath.Join(home, "missing.json")}, `"config_state":"missing"`},
 		{[]string{"doctor"}, `"checks":[`},
 		{[]string{"codex", "status"}, `"model_count":2`},
 		{[]string{"dsh", "status", "--patch-file", patch}, `"model_count":1`},
@@ -77,6 +81,7 @@ func TestArgumentCompletion(t *testing.T) {
 		{[]string{"skills", "install", "void", "vo"}, ":4"},
 		{[]string{"config", "set", "output.quiet", "f"}, "false\n:4"},
 		{[]string{"convert", "--theme", "newsp"}, "newspaper\n:4"},
+		{[]string{"claude", "switch", "ze"}, "zenmux\n:4"},
 		{[]string{"dsh", "switch", "ze"}, "zenmux\n:4"},
 	} {
 		var out, diag bytes.Buffer

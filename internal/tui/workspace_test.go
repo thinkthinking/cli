@@ -59,7 +59,7 @@ func TestWeChatSettingsBelongToModule(t *testing.T) {
 		got = args
 		return "saved", nil
 	})
-	if strings.Contains(m.View().Content, "Configuration") || len(m.items) != 5 {
+	if strings.Contains(m.View().Content, "Configuration") || len(m.items) != 6 {
 		t.Fatal(m.View().Content)
 	}
 	key(m, tea.KeyEnter)
@@ -165,6 +165,9 @@ func TestProviderActionsRunImmediately(t *testing.T) {
 		second bool
 		want   []string
 	}{
+		{"claude", false, []string{"claude", "switch", "zenmux"}},
+		{"claude", true, []string{"claude", "refresh"}},
+		{"claude-switch", false, []string{"claude", "switch", "zenmux"}},
 		{"dsh", false, []string{"dsh", "switch", "zenmux"}},
 		{"dsh", true, []string{"dsh", "refresh"}},
 		{"dsh-switch", false, []string{"dsh", "switch", "zenmux"}},

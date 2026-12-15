@@ -1,21 +1,17 @@
 package dsh
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
+
+	"github.com/thinkthinking/cli/internal/core/zenmux"
 )
 
-const baseURL = "https://zenmux.ai/api/anthropic"
+const baseURL = zenmux.AnthropicBaseURL
 
 type model struct {
-	ID               string   `json:"id" yaml:"id"`
-	Name             string   `json:"display_name" yaml:"name"`
-	ContextWindow    int      `json:"context_length" yaml:"contextWindow,omitempty"`
-	MaxTokens        int      `json:"max_tokens" yaml:"maxTokens,omitempty"`
-	Input            []string `json:"input_modalities" yaml:"input"`
-	ReasoningEfforts efforts  `json:"-" yaml:"reasoningEfforts"`
+	zenmux.AnthropicModel `yaml:",inline"`
+	ReasoningEfforts      efforts `json:"-" yaml:"reasoningEfforts"`
 }
 
 type efforts struct {
@@ -26,25 +22,14 @@ type efforts struct {
 }
 
 func parseModels(raw []byte) ([]model, error) {
-	var response struct {
-		Data    []model `json:"data"`
-		HasMore bool    `json:"has_more"`
+	catalog, err := zenmux.ParseAnthropic(raw)
+	if err != nil {
+		return nil, err
 	}
-	if json.Unmarshal(raw, &response) != nil || response.HasMore || len(response.Data) == 0 {
-		return nil, errors.New("the ZenMux catalog is empty, malformed or incomplete")
-	}
-	seen := make(map[string]bool)
-	// Keep the catalog in API order. DSH only accepts text and image input.
-	for i := range response.Data {
-		m := &response.Data[i]
-		m.ID = strings.TrimSpace(m.ID)
-		if m.ID == "" || seen[m.ID] || m.ContextWindow < 0 || m.MaxTokens < 0 {
-			return nil, errors.New("ZenMux returned an empty or duplicate model ID or invalid token limits")
-		}
-		seen[m.ID] = true
-		if strings.TrimSpace(m.Name) == "" {
-			m.Name = m.ID
-		}
+	models := make([]model, len(catalog))
+	for i, entry := range catalog {
+		m := &models[i]
+		m.AnthropicModel = entry
 		modalities := m.Input
 		m.Input = nil
 		for _, kind := range []string{"text", "image"} {
@@ -57,5 +42,5 @@ func parseModels(raw []byte) ([]model, error) {
 		}
 		m.ReasoningEfforts = efforts{Low: "low", Medium: "medium", High: "high"}
 	}
-	return response.Data, nil
+	return models, nil
 }
