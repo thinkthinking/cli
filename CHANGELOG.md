@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 · 2026-12-15
+
+- **cli:** Add model browsing and unify provider config menus
+
 ## 0.7.0 · 2026-12-15
 
 - Add Claude Code to the workspace and CLI: browse the ZenMux Anthropic catalog, configure the gateway, refresh `/model`, and inspect local status without changing the default model.
