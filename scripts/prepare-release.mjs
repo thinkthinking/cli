@@ -62,7 +62,9 @@ function bumpVersion(v, type) {
 }
 
 function latestTag() {
-  const tags = git(["tag", "--list", "v*"])
+  // Only tags reachable from HEAD count: a concurrent release run may create a
+  // newer tag after this commit was checked out, and that tag is not our base.
+  const tags = git(["tag", "--list", "v*", "--merged", "HEAD"])
     .split("\n")
     .map((t) => t.trim())
     .filter(Boolean)
@@ -218,7 +220,12 @@ function main() {
   if (baseVersion && compareSemver(next, baseVersion) <= 0) {
     fail(`next version ${nextText} must be greater than latest tag ${previousTag}`);
   }
-  if (git(["tag", "--list", tag])) fail(`tag ${tag} already exists`);
+  if (git(["tag", "--list", tag])) {
+    // A dry run on an older commit may see a tag created by a concurrent release
+    // run on a later commit; only tags reachable from HEAD block a dry run.
+    const reachable = git(["tag", "--list", tag, "--merged", "HEAD"]);
+    if (!DRY_RUN || reachable) fail(`tag ${tag} already exists`);
+  }
 
   const changelog = updateChangelog(nextText, previousTag);
 
