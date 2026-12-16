@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 · 2026-12-16
+
+- **cli:** Add update alias for self-upgrade command
+- **claude:** Disable experimental betas, nonessential traffic, and attribution header by default
+
 ## 0.8.1 · 2026-12-15
 
 - No user-facing changes.
