@@ -54,6 +54,11 @@ func TestSwitchAndRefresh(t *testing.T) {
 	if err != nil || strings.Contains(data, "secret-") || cfg.root["apiKeyHelper"] != keyHelper() || cfg.env[baseKey] != base || cfg.env["ANTHROPIC_AUTH_TOKEN"] != "" || cfg.picker["replaceBuiltInOptions"] != true || len(cfg.options) != 3 {
 		t.Fatalf("settings %v: %s", err, data)
 	}
+	for k, want := range gatewayEnvDefaults {
+		if cfg.env[k] != want {
+			t.Fatalf("env[%s] = %v, want %q: %s", k, cfg.env[k], want, data)
+		}
+	}
 	for i, id := range []string{"openai/test", "deepseek/v4", "anthropic/claude-test"} {
 		if cfg.options[i].(object)["model"] != id {
 			t.Fatal(cfg.options)
@@ -71,6 +76,22 @@ func TestSwitchAndRefresh(t *testing.T) {
 	status, err := s.Status("")
 	if err != nil || status.ConfigState != "readable" || !status.ZenMuxConfigured || !status.ZenMuxKeyPresent || status.ModelCount != 3 {
 		t.Fatalf("status: %+v %v", status, err)
+	}
+}
+
+func TestSwitchPreservesExplicitGatewayEnv(t *testing.T) {
+	s := setup(t)
+	write(t, `{"env":{"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS":"0","CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC":""}}`)
+	res, err := s.Sync(t.Context(), "", false)
+	if err != nil || !res.Changed {
+		t.Fatalf("switch: %+v %v", res, err)
+	}
+	cfg, err := parseSettings([]byte(read(t, DefaultSettings())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.env["CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"] != "0" || cfg.env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] != "" || cfg.env["CLAUDE_CODE_ATTRIBUTION_HEADER"] != "0" {
+		t.Fatalf("unexpected gateway env: %+v", cfg.env)
 	}
 }
 

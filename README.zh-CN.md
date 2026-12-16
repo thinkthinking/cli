@@ -230,7 +230,7 @@ thinkthinking claude status
 ```
 
 - 重启 Claude Code **2.1.242 或更高版本**，输入 `/model` 选择模型。[网关自动发现](https://code.claude.com/docs/en/llm-gateway-protocol#model-discovery)会按 ID 过滤模型，所以 CLI 把 [ZenMux Anthropic 接口](https://zenmux.ai/api/anthropic/v1/models)返回的全部模型按原始 ID 写入 [`modelPicker.options`](https://code.claude.com/docs/en/settings-reference#modelpicker)。不修改默认模型或 `availableModels`。实际可选范围仍受托管配置和账户权限限制。
-- 已按 [ZenMux 官方指南](https://zenmux.ai/docs/zh/best-practices/claude-code.html)配置 Shell 的用户只需 **refresh**，保留现有认证。新用户用 **switch zenmux** 设置 `ANTHROPIC_BASE_URL`，通过 [`apiKeyHelper`](https://code.claude.com/docs/en/settings-reference#apikeyhelper) 在运行时读取 `ZENMUX_API_KEY`，不会复制密钥或替换其他 helper。新配置在 Claude Code 内置空 `ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`，避免误用 Shell 中的其他凭证，不改 Shell 文件。
+- 已按 [ZenMux 官方指南](https://zenmux.ai/docs/zh/best-practices/claude-code.html)配置 Shell 的用户只需 **refresh**，保留现有认证。新用户用 **switch zenmux** 设置 `ANTHROPIC_BASE_URL`，通过 [`apiKeyHelper`](https://code.claude.com/docs/en/settings-reference#apikeyhelper) 在运行时读取 `ZENMUX_API_KEY`，不会复制密钥或替换其他 helper。新配置在 Claude Code 内置空 `ANTHROPIC_API_KEY`、`ANTHROPIC_AUTH_TOKEN`，避免误用 Shell 中的其他凭证，不改 Shell 文件；同时在 `env` 中默认写入 `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` 和 `CLAUDE_CODE_ATTRIBUTION_HEADER=0`（若已手动设置则保留原值）。
 - 默认写入 `~/.claude/settings.json`，尊重 `CLAUDE_CONFIG_DIR`。可用 `--settings-file <路径>` 写入单独的文件，再用 `claude --settings <路径>` 加载；项目级配置不能设置该菜单。已有文件变更前会创建私有 `.bak.*` 备份。默认隐藏内置模型，保留手工添加的选项，只替换描述为 `ZenMux · <模型 ID>` 的条目。`status` 统计整个菜单的配置项数，含手工项。`claude-code` 是 `claude` 的别名。
 
 ### DeepSeek Harness 配置

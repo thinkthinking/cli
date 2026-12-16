@@ -55,7 +55,9 @@ func newClaudeCmd(o *options) *cobra.Command {
 		Use: "switch [zenmux]", Short: "Configure ZenMux and sync the /model picker without changing the default",
 		Long: `Configure Anthropic Messages and the /model picker (Claude Code 2.1.242+).
 New configurations read ZENMUX_API_KEY at runtime via apiKeyHelper instead of
-saving credentials. If ZenMux is already set in your shell, use refresh instead.`,
+saving credentials, and disable experimental betas, nonessential traffic, and
+the attribution header by default. If ZenMux is already set in your shell, use
+refresh instead.`,
 		ValidArgs: []string{"zenmux"}, Args: cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs), RunE: run,
 	}, &cobra.Command{Use: "refresh", Short: "Sync only the /model picker for an existing ZenMux route", Args: cobra.NoArgs, RunE: run},
 		&cobra.Command{Use: "models", Short: "Browse the live ZenMux models for Claude Code without writing files", Args: cobra.NoArgs, RunE: run},

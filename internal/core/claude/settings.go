@@ -14,6 +14,12 @@ import (
 
 const baseKey = "ANTHROPIC_BASE_URL"
 
+var gatewayEnvDefaults = map[string]string{
+	"CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS":   "1",
+	"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+	"CLAUDE_CODE_ATTRIBUTION_HEADER":           "0",
+}
+
 // Claude Code does not interpolate ${...} in settings.env. Resolve the key
 // at runtime, and only when the configured gateway is still ZenMux.
 func keyHelper() string {
@@ -100,6 +106,14 @@ func (s *settings) configure() error {
 	// modifying the shell profile or copying a key into the file.
 	s.env["ANTHROPIC_AUTH_TOKEN"] = token
 	s.env["ANTHROPIC_API_KEY"] = apiKey
+	// Disable Anthropic-specific experimental betas, nonessential traffic, and
+	// attribution headers by default for multi-model ZenMux routing, while
+	// preserving explicit user overrides in settings.json.
+	for k, v := range gatewayEnvDefaults {
+		if _, ok := s.env[k]; !ok {
+			s.env[k] = v
+		}
+	}
 	if token == "" && apiKey == "" {
 		s.root["apiKeyHelper"] = keyHelper()
 	}
