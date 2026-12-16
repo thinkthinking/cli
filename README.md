@@ -42,7 +42,7 @@ thinkthinking upgrade --check  # Compare versions without installing
 thinkthinking upgrade          # Update the running native binary in place
 ```
 
-`upgrade` supports native macOS and Linux installs, including custom installation paths. It verifies the GitHub Release archive's SHA-256 and checks the new binary's version before atomically replacing the old one. It does not downgrade or change your configuration. For JSON output, use `thinkthinking upgrade --check --json`.
+`upgrade` (alias: `update`) supports native macOS and Linux installs, including custom installation paths. It verifies the GitHub Release archive's SHA-256 and checks the new binary's version before atomically replacing the old one. It does not downgrade or change your configuration. For JSON output, use `thinkthinking upgrade --check --json`.
 
 If your installed release does not have the `upgrade` command yet, update once with the shell installer:
 
@@ -136,7 +136,7 @@ thinkthinking draft article.md \
 | `thinkthinking skills remove --scope project\|global <name...>` | Preview removal; pass `--yes` to apply |
 | `thinkthinking doctor` | Diagnose the local installation, PATH, configuration and dependencies |
 | `thinkthinking completion <shell>` | Generate Bash, Zsh, Fish, or PowerShell completions |
-| `thinkthinking upgrade [--check]` | Update the native CLI, or only check for an update |
+| `thinkthinking upgrade [--check]` | Update the native CLI, or only check for an update (alias: `update`) |
 | `thinkthinking uninstall [--yes]` | Preview native removal; pass `--yes` to remove only this binary |
 
 Global flags: `--json`, `--text`, `--config`, `--pretty`, `--quiet`, `--no-color`, `--trace-id`, `--verbose`. Run any command with `-h` for usage and examples.

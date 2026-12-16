@@ -53,7 +53,7 @@ thinkthinking upgrade --check  # 只检查版本，不安装
 thinkthinking upgrade          # 原地更新当前运行的原生二进制
 ```
 
-`upgrade` 适用于 macOS / Linux 原生安装，也支持自定义安装路径。它会校验 GitHub Release 归档的 SHA-256，并检查新二进制的版本，通过后才原子替换。不降级，也不会修改用户配置。需要机器可读结果时，可用 `thinkthinking upgrade --check --json`。
+`upgrade`（别名 `update`）适用于 macOS / Linux 原生安装，也支持自定义安装路径。它会校验 GitHub Release 归档的 SHA-256，并检查新二进制的版本，通过后才原子替换。不降级，也不会修改用户配置。需要机器可读结果时，可用 `thinkthinking upgrade --check --json`。
 
 如果当前版本还没有 `upgrade` 命令，先用安装脚本更新一次：
 
@@ -149,7 +149,7 @@ thinkthinking draft article.md \
 | `thinkthinking skills remove --scope project\|global <名称...>` | 默认预览；加 `--yes` 确认移除 |
 | `thinkthinking doctor` | 检查 CLI 安装、PATH、本地配置和依赖 |
 | `thinkthinking completion <shell>` | 生成 Bash、Zsh、Fish 或 PowerShell 补全脚本 |
-| `thinkthinking upgrade [--check]` | 更新原生 CLI，或只检查版本 |
+| `thinkthinking upgrade [--check]` | 更新原生 CLI，或只检查版本（别名：`update`） |
 | `thinkthinking uninstall [--yes]` | 预览卸载；加 `--yes` 只删除当前原生二进制 |
 
 全局 flags：`--text` `--json` `--config` `--pretty` `--quiet` `--no-color` `--trace-id` `--verbose`。
